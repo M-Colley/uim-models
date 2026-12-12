@@ -1,0 +1,67 @@
+[project]
+name = "uim-models"
+version = "0.1.0"
+description = "Training and evaluation of permissively licensed saliency and aesthetics models for User Interface Metrics (UIM)."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.0",
+    "pillow>=11.0",
+    "pooch>=1.8",
+    # pysaliency imports pandas (external_datasets/daemons.py) but does not declare it.
+    "pandas>=2.2",
+    "pysaliency",
+    "safetensors>=0.5",
+    "scipy>=1.14",
+]
+
+# Pick exactly one PyTorch build: `uv sync --extra cu128` on the training machine,
+# `uv sync --extra cpu` in CI and for CPU-only evaluation.
+[project.optional-dependencies]
+cpu = ["torch>=2.8"]
+cu128 = ["torch>=2.8"]
+
+[dependency-groups]
+dev = ["pytest>=8.3", "ruff>=0.12", "ty>=0.0.1a20"]
+
+[tool.uv]
+conflicts = [[{ extra = "cpu" }, { extra = "cu128" }]]
+
+[tool.uv.sources]
+# PyPI has pysaliency 0.2.22 (June 2024), which calls np.trapz, removed in NumPy 2.4.
+# The pinned upstream commit uses np.trapezoid.
+pysaliency = { git = "https://github.com/matthias-k/pysaliency", rev = "472822656a660b7f64934caddd47a6920dadacd3" }
+torch = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu128", extra = "cu128" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/uim_models"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "NPY"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["gpu: needs a CUDA device", "network: downloads files"]

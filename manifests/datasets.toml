@@ -1,0 +1,15 @@
+# One [[dataset]] per source. A dataset downloads only when `approved = true`.
+# The maintainer sets `approved` after checking name, source, size, and license.
+# Every file carries its SHA-256 and size. See licenses.md for the verdicts.
+#
+# [[dataset]]
+# name = "example"
+# license = "CC-BY-4.0"
+# license_url = "https://example.org/license"
+# approved = false
+#
+# [[dataset.file]]
+# url = "https://example.org/example.zip"
+# sha256 = "<64 hex characters>"
+# size = 123456
+# extract = "zip"  # "zip", "tar", or omit
