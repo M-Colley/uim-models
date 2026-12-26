@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
+import pandas as pd
 import pysaliency
 from pysaliency import metrics
 from pysaliency.saliency_map_models import RandomNoiseSaliencyMapModel
@@ -62,7 +63,7 @@ def per_image_scores(
         scores["KLD"].append(metrics.MIT_KLDiv(pred, dens))
         scores["NSS"].append(float(np.mean(metrics.NSS(pred, x, y))))
         scores["SIM"].append(metrics.SIM(pred, dens))
-    stimuli = pysaliency.Stimuli([np.asarray(p, dtype=float) for p in predictions])
+    stimuli = pysaliency.Stimuli([np.asarray(p) for p in predictions])
     fixations = pysaliency.Fixations.create_without_history(
         np.concatenate(xs).astype(float), np.concatenate(ys).astype(float), np.concatenate(ns)
     )
@@ -96,3 +97,74 @@ def bootstrap(scores: np.ndarray, seed: int = 0, n_resamples: int = 10_000) -> I
     )
     ci = result.confidence_interval
     return Interval(float(values.mean()), float(ci.low), float(ci.high))
+
+
+def compare(
+    scores: dict[tuple[str, int], dict[str, np.ndarray]],
+    categories: np.ndarray,
+    reference: str,
+    n_resamples: int = 10_000,
+) -> pd.DataFrame:
+    """
+    One row per model, duration, category, and measure.
+
+    `scores` maps `(model, duration)` to the output of `per_image_scores`. The
+    difference columns are paired: model minus `reference` on the same image.
+    """
+
+    def interval(values: np.ndarray) -> Interval:
+        values = values[np.isfinite(values)]
+        if len(values) < 2 or np.ptp(values) == 0:  # BCa is undefined
+            mean = float(values.mean()) if len(values) else np.nan
+            return Interval(mean, np.nan, np.nan)
+        return bootstrap(values, n_resamples=n_resamples)
+
+    rows = []
+    for (model, duration), measures in scores.items():
+        for category in ("all", *sorted(set(categories))):
+            keep = slice(None) if category == "all" else categories == category
+            for measure in MEASURES:
+                values = measures[measure][keep]
+                value = interval(values)
+                row = {
+                    "model": model,
+                    "duration": duration,
+                    "category": category,
+                    "measure": measure,
+                    "n": int(np.isfinite(values).sum()),
+                    "mean": value.mean,
+                    "low": value.low,
+                    "high": value.high,
+                }
+                if model != reference and (reference, duration) in scores:
+                    diff = interval(values - scores[reference, duration][measure][keep])
+                    row |= {"diff": diff.mean, "diff_low": diff.low, "diff_high": diff.high}
+                rows.append(row)
+    columns = ["model", "duration", "category", "measure", "n", "mean", "low", "high"]
+    return pd.DataFrame(rows, columns=[*columns, "diff", "diff_low", "diff_high"])
+
+
+def markdown(table: pd.DataFrame, reference: str) -> str:
+    """Tables of means and of differences to the reference, with 95 % intervals."""
+    lines = []
+    for title, mean, low, high in (
+        ("Scores", "mean", "low", "high"),
+        (f"Differences to {reference}", "diff", "diff_low", "diff_high"),
+    ):
+        lines += [f"## {title}", "", "Means over images with 95 % bootstrap intervals.", ""]
+        lines.append("| Duration | Category | Model | n | " + " | ".join(MEASURES) + " |")
+        lines.append("| " + " | ".join(["---"] * (4 + len(MEASURES))) + " |")
+        kept = table.dropna(subset=[mean])
+        for _, group in kept.groupby(["duration", "category", "model"]):
+            duration, category, model = group.iloc[0][["duration", "category", "model"]]
+            cells = group.set_index("measure")
+            values = [
+                f"{cells.at[m, mean]:.3f} [{cells.at[m, low]:.3f}, {cells.at[m, high]:.3f}]"
+                if m in cells.index
+                else ""
+                for m in MEASURES
+            ]
+            row = [f"{duration} s", category, model, str(cells["n"].max()), *values]
+            lines.append("| " + " | ".join(row) + " |")
+        lines.append("")
+    return "\n".join(lines)

@@ -15,7 +15,7 @@ Trained weights get a permissive license and a DOI.
 ## Setup
 
 ```
-uv sync --extra cu128 --group dev   # training machine with CUDA 12.8
+uv sync --extra cu132 --group dev   # training machine with CUDA 13.2
 uv sync --extra cpu --group dev     # CI and CPU-only evaluation
 ```
 
@@ -25,4 +25,20 @@ uv sync --extra cpu --group dev     # CI and CPU-only evaluation
 uv run python scripts/download.py manifests/datasets.toml data/
 ```
 
-The script skips files that are present with the right checksum, so it resumes after an interruption.
+The script skips files that are present with the right checksum, so it resumes after an interruption. An entry with `members` downloads only the matching files of a remote ZIP archive. Files with the right size are then skipped, and one checksum covers all files at the end. The first download prints this checksum for the manifest.
+
+## Models
+
+`ImportanceModel` follows UMSI (Fosco et al., UIST 2020). `MultiDurationModel` follows MD-SEM (Fosco et al., CVPR 2020) with the UEyes durations of 1 s, 3 s, and 7 s. Both use a DINOv2 encoder. The deviations from the papers are listed in `src/uim_models/models.py` and `src/uim_models/training.py`. The ResNet-50 configuration is a comparison for research. Its weights cannot be exported. Weights trained on UEyes are for research only until a legal check of the screenshot rights.
+
+## Train, predict, and evaluate
+
+Set `data` in the configuration to the extracted `UEyes_dataset` directory. The first run writes the split file. A rerun resumes from the last checkpoint.
+
+```
+uv run python scripts/train.py --config configs/mdsem_dinov2.toml   # all seeds
+uv run python scripts/predict.py runs/mdsem_dinov2-seed1
+uv run python scripts/evaluate.py ours=runs/mdsem_dinov2-seed1/predictions --data data/ueyes/UEyes_dataset --split data/ueyes_split.csv
+```
+
+A prediction folder of another model holds `<duration>s/<id>.npy` maps at the size of the original heatmap. `evaluate.py` adds two baselines without image content: a centered Gaussian and the mean training map of the category. `--reference` selects the model or baseline for the paired differences. The column names of `image_types.csv` are assumed in `CSV_COLUMNS` in `src/uim_models/ueyes.py`. Check them after the download.

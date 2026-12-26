@@ -12,7 +12,19 @@ from pathlib import Path
 
 import numpy as np
 
-_PACKAGES = ("numpy", "scipy", "pysaliency", "safetensors", "pillow", "torch")
+_PACKAGES = (
+    "imagehash",
+    "lightning",
+    "numpy",
+    "pillow",
+    "pysaliency",
+    "safetensors",
+    "scikit-learn",
+    "scipy",
+    "timm",
+    "torch",
+    "torchvision",
+)
 
 
 def seed_everything(seed: int) -> None:

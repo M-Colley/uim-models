@@ -1,0 +1,7 @@
+model = "importance"
+encoder = "resnet50"
+seeds = [1, 2, 3]
+# Extracted UEyes directory and the split file, which the first run writes.
+data = "data/ueyes/UEyes_dataset"
+split = "data/ueyes_split.csv"
+duration = 7
