@@ -7,6 +7,9 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
+    "fsspec[http]>=2024.1",
+    "imagehash>=4.3",
+    "lightning>=2.6",
     "numpy>=2.0",
     "pillow>=11.0",
     "pooch>=1.8",
@@ -14,20 +17,22 @@ dependencies = [
     "pandas>=2.2",
     "pysaliency",
     "safetensors>=0.5",
+    "scikit-learn>=1.6",
     "scipy>=1.14",
+    "timm>=1.0",
 ]
 
-# Pick exactly one PyTorch build: `uv sync --extra cu128` on the training machine,
+# Pick exactly one PyTorch build: `uv sync --extra cu132` on the training machine,
 # `uv sync --extra cpu` in CI and for CPU-only evaluation.
 [project.optional-dependencies]
-cpu = ["torch>=2.8"]
-cu128 = ["torch>=2.8"]
+cpu = ["torch>=2.8", "torchvision>=0.23"]
+cu132 = ["torch>=2.8", "torchvision>=0.23"]
 
 [dependency-groups]
 dev = ["pytest>=8.3", "ruff>=0.12", "ty>=0.0.1a20"]
 
 [tool.uv]
-conflicts = [[{ extra = "cpu" }, { extra = "cu128" }]]
+conflicts = [[{ extra = "cpu" }, { extra = "cu132" }]]
 
 [tool.uv.sources]
 # PyPI has pysaliency 0.2.22 (June 2024), which calls np.trapz, removed in NumPy 2.4.
@@ -35,7 +40,11 @@ conflicts = [[{ extra = "cpu" }, { extra = "cu128" }]]
 pysaliency = { git = "https://github.com/matthias-k/pysaliency", rev = "472822656a660b7f64934caddd47a6920dadacd3" }
 torch = [
     { index = "pytorch-cpu", extra = "cpu" },
-    { index = "pytorch-cu128", extra = "cu128" },
+    { index = "pytorch-cu132", extra = "cu132" },
+]
+torchvision = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu132", extra = "cu132" },
 ]
 
 [[tool.uv.index]]
@@ -44,8 +53,8 @@ url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
 [[tool.uv.index]]
-name = "pytorch-cu128"
-url = "https://download.pytorch.org/whl/cu128"
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
 explicit = true
 
 [build-system]

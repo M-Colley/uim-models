@@ -79,9 +79,23 @@ I did not read the UEyes paper for a statement on screenshot rights, so that poi
 | ImageNet | Images (terms of access) | https://image-net.org/accessagreement (text from a search snippet; direct fetch failed) | "Researcher shall use the Database only for non-commercial research and educational purposes." | DOES NOT QUALIFY |
 | torchvision weights, overall | | | | DOES NOT QUALIFY by the ImageNet terms, with a legal gray zone for derived weights (maintainer decision) |
 | DINOv2 | Code and weights | https://github.com/facebookresearch/dinov2 (README, section License) | "DINOv2 code and model weights are released under the Apache License 2.0." | QUALIFIES |
-| DINOv2 | Training data LVD-142M | https://github.com/facebookresearch/dinov2/blob/main/MODEL_CARD.md | "Training data: LVD-142M (see paper)" | UNCLEAR (curated image set, no license statement read; paper not checked) |
+| DINOv2 | Training data LVD-142M | https://arxiv.org/abs/2304.07193 (Oquab et al. 2023, Section 3 and Table 15) | "contains ImageNet-22k, the train split of ImageNet-1k, Google Landmarks and several fine-grained datasets." | UNCLEAR (includes ImageNet-22k and the ImageNet-1k training split, plus images retrieved from 1.2 billion crawled web images; no license statement covers them) |
 | DINOv2 | Optional X-ray DINO weights in the README | https://github.com/facebookresearch/dinov2 | "Model weights are released under the FAIR Noncommercial Research License." | DOES NOT QUALIFY (not needed for this project) |
 | DINOv3 | Code and weights | https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md | "may only do so under the terms of this Agreement" | DOES NOT QUALIFY (custom DINOv3 License, derivatives must carry it, trade-control limits; full text not reviewed by a lawyer) |
+
+| timm | Code | https://github.com/huggingface/pytorch-image-models/blob/main/LICENSE | "Apache License Version 2.0, January 2004" | QUALIFIES |
+| DINOv2 ViT-S/14 reg4 on Hugging Face | Weights | https://huggingface.co/timm/vit_small_patch14_reg4_dinov2.lvd142m | "license: apache-2.0" | QUALIFIES (training data: see LVD-142M above) |
+
+The timm, Hugging Face, lightning, fsspec, imagehash, and scikit-learn rows were read on 2026-12-26.
+
+## F. Training libraries
+
+| Candidate | Component | Source URL | Quote | Verdict |
+|---|---|---|---|---|
+| lightning | Code | https://github.com/Lightning-AI/pytorch-lightning/blob/master/LICENSE | "Apache License Version 2.0, January 2004" | QUALIFIES |
+| fsspec | Code | https://github.com/fsspec/filesystem_spec/blob/master/LICENSE | "BSD 3-Clause License" | QUALIFIES |
+| imagehash | Code | https://github.com/JohannesBuchner/imagehash/blob/master/LICENSE | "Redistribution and use in source and binary forms, with or without modification, are permitted" | QUALIFIES (BSD-2-Clause) |
+| scikit-learn | Code | https://github.com/scikit-learn/scikit-learn/blob/main/COPYING | "BSD 3-Clause License" | QUALIFIES |
 
 ## E. Evaluation library
 
