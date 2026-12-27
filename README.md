@@ -22,8 +22,10 @@ uv sync --extra cpu --group dev     # CI and CPU-only evaluation
 ## Download data
 
 ```
-uv run python scripts/download.py manifests/datasets.toml data/
+uv run python scripts/download.py manifests/datasets.toml
 ```
+
+The files go to `data/`. Set the environment variable `UIM_MODELS_DATA` to use another directory. All scripts read it.
 
 The script skips files that are present with the right checksum, so it resumes after an interruption. An entry with `members` downloads only the matching files of a remote ZIP archive. Files with the right size are then skipped, and one checksum covers all files at the end. The first download prints this checksum for the manifest.
 
@@ -33,12 +35,12 @@ The script skips files that are present with the right checksum, so it resumes a
 
 ## Train, predict, and evaluate
 
-Set `data` in the configuration to the extracted `UEyes_dataset` directory. The first run writes the split file. A rerun resumes from the last checkpoint.
+`splits/ueyes.csv` assigns each UEyes image to training, validation, or test. Its image names, categories, and blocks come from UEyes (Jiang et al., CHI 2023, CC BY 4.0). The gaze maps are computed from the eye tracker logs, because the published maps show the gaze at the end of each fixation. `docs/ueyes.md` explains the maps, the split, and the baselines. A rerun of the training resumes from the last checkpoint.
 
 ```
 uv run python scripts/train.py --config configs/mdsem_dinov2.toml   # all seeds
 uv run python scripts/predict.py runs/mdsem_dinov2-seed1
-uv run python scripts/evaluate.py ours=runs/mdsem_dinov2-seed1/predictions --data data/ueyes/UEyes_dataset --split data/ueyes_split.csv
+uv run python scripts/evaluate.py ours=runs/mdsem_dinov2-seed1/predictions
 ```
 
-A prediction folder of another model holds `<duration>s/<id>.npy` maps at the size of the original heatmap. `evaluate.py` adds two baselines without image content: a centered Gaussian and the mean training map of the category. `--reference` selects the model or baseline for the paired differences. The column names of `image_types.csv` are assumed in `CSV_COLUMNS` in `src/uim_models/ueyes.py`. Check them after the download.
+A prediction folder of another model holds `<duration>s/<id>.npy` maps that cover the screenshot at any resolution. `evaluate.py` adds two baselines without image content: a centered Gaussian and the mean training map of the category. `--reference` selects the model or baseline for the paired differences.

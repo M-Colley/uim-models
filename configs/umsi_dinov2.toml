@@ -1,7 +1,7 @@
 model = "importance"
 encoder = "dinov2"
 seeds = [1, 2, 3]
-# Extracted UEyes directory and the split file, which the first run writes.
-data = "data/ueyes/UEyes_dataset"
-split = "data/ueyes_split.csv"
+# `data` is relative to the data directory, `split` to the repository.
+data = "ueyes/UEyes_dataset"
+split = "splits/ueyes.csv"
 duration = 7

@@ -24,10 +24,11 @@ from lightning.pytorch.callbacks import EarlyStopping, ModelCheckpoint
 from lightning.pytorch.loggers import CSVLogger
 from torch.utils.data import DataLoader
 
+from uim_models.data import data_dir
 from uim_models.losses import importance_loss, multi_duration_loss
 from uim_models.models import Encoder, ImportanceModel, MultiDurationModel
 from uim_models.repro import seed_everything, write_environment
-from uim_models.ueyes import DURATIONS, SIZE, UEyes, make_split
+from uim_models.ueyes import DURATIONS, SIZE, Gaze, UEyes, make_split
 
 DEFAULTS = {
     "encoder": "dinov2",
@@ -116,13 +117,14 @@ def fit(config: dict, run_dir: Path, seed: int) -> None:
         if changed:
             raise ValueError(f"{run_dir} was trained with other values of {changed}")
     seed_everything(seed)
-    root, split = Path(config["data"]), Path(config["split"])
+    root, split = data_dir() / config["data"], Path(config["split"])
     if not split.exists():
         make_split(root, split)
+    gaze = Gaze(root)
 
     def loader(name: str) -> DataLoader:
         return DataLoader(
-            UEyes(root, split, name, config["size"]),
+            UEyes(gaze, split, name, config["size"]),
             batch_size=config["batch_size"],
             shuffle=name == "train",
             num_workers=config["num_workers"],

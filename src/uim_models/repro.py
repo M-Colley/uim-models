@@ -13,7 +13,6 @@ from pathlib import Path
 import numpy as np
 
 _PACKAGES = (
-    "imagehash",
     "lightning",
     "numpy",
     "pillow",

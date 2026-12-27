@@ -1,34 +1,55 @@
 """
-UEyes (Zenodo 10.5281/zenodo.8010312): split, letterbox, and PyTorch dataset.
+UEyes (Zenodo 10.5281/zenodo.8010312): gaze data, split, letterbox, and PyTorch dataset.
 
 `root` is the extracted `UEyes_dataset` directory.
 """
 
-from functools import lru_cache
+from concurrent.futures import ThreadPoolExecutor
+from functools import cache
 from pathlib import Path
 
-import imagehash
 import numpy as np
 import pandas as pd
 import torch
 from PIL import Image
+from scipy.ndimage import gaussian_filter
 from scipy.sparse.csgraph import connected_components
 from sklearn.model_selection import StratifiedGroupKFold
 from torch.utils.data import Dataset
 
-# Columns of `image_types.csv`. The names are assumed until the dataset is downloaded.
-CSV_COLUMNS = {"name": "Image Name", "category": "Category", "block": "Block", "split": "Split"}
-CATEGORIES = ("web", "desktop", "mobile", "poster")  # prefixes of the CSV values
+# Columns of `image_types.csv`, which is separated by semicolons.
+CSV_COLUMNS = {
+    "name": "Image Name",
+    "category": "Category",
+    "block": "Block",
+    "split": "Train/Test",
+}
+# Columns of the eye tracker logs. `FPOG` is the position of the fixation. `BPOG` is the
+# gaze sample at the end of the fixation. Positions are fractions of the screen.
+LOG_COLUMNS = {
+    "MEDIA_NAME": "name",
+    "FPOGS": "onset",
+    "FPOGD": "duration",
+    "FPOGX": "x",
+    "FPOGY": "y",
+    "BPOGX": "sample_x",
+    "BPOGY": "sample_y",
+    "BPOGV": "sample_valid",
+}
+CATEGORIES = ("web", "desktop", "mobile", "poster")
 DURATIONS = (1, 3, 7)  # seconds
+SCREEN = (1920, 1200)  # pixels; each screenshot was centered and scaled to fit
+BLUR = 40  # screen pixels, about one degree of visual angle, as in the published heatmaps
+ONSET = 0.02  # seconds; fixations with an earlier onset started on the previous screenshot
 SIZE = 518
 PAD_COLOR = (124, 116, 104)  # ImageNet mean, so padding is near zero after normalization
-# Maximum Hamming distance of two 64-bit perceptual hashes of near-duplicates.
-HASH_DISTANCE = 4
+# Smallest correlation between the edge maps of near-duplicates.
+SIMILARITY = 0.75
 
 
-@lru_cache
+@cache
 def _file_names(root: Path) -> dict[str, str]:
-    """File names of the screenshots by stem. 1,283 are PNG and 697 are JPEG files."""
+    """File names of the screenshots by stem. The extensions differ."""
     return {path.stem: path.name for path in (root / "images").iterdir()}
 
 
@@ -36,38 +57,103 @@ def image_path(root: Path, name: str) -> Path:
     return root / "images" / _file_names(root)[name]
 
 
-def map_path(root: Path, kind: str, duration: int, name: str) -> Path:
-    """`kind` is `heatmaps` or `fixmaps`. A map has the file name of its screenshot."""
-    return root / "saliency_maps" / f"{kind}_{duration}s" / _file_names(root)[name]
+def load_image(root: Path, name: str) -> Image.Image:
+    """Screenshot in RGB. Transparent pixels become white."""
+    with Image.open(image_path(root, name)) as image:
+        if not image.has_transparency_data:
+            return image.convert("RGB")
+        rgba = image.convert("RGBA")
+    return Image.alpha_composite(Image.new("RGBA", rgba.size, "white"), rgba).convert("RGB")
 
 
-def _gray(path: Path) -> Image.Image:
-    image = Image.open(path)
-    if image.mode in ("RGB", "RGBA", "P"):
-        rgb = np.asarray(image.convert("RGB"))
-        if (rgb != rgb[..., :1]).any():
-            raise ValueError(f"{path} is a color image, not a grayscale map")
-    return image.convert("L")
+@cache
+def shown_size(root: Path, name: str) -> tuple[float, float]:
+    """Height and width of the screenshot on the screen of the study, in screen pixels."""
+    with Image.open(image_path(root, name)) as image:
+        width, height = image.size
+    scale = min(SCREEN[0] / width, SCREEN[1] / height)
+    return height * scale, width * scale
 
 
-def load_heatmap(root: Path, name: str, duration: int) -> np.ndarray:
-    return np.asarray(_gray(map_path(root, "heatmaps", duration, name)), dtype=np.float32)
+def read_logs(root: Path) -> pd.DataFrame:
+    """One row per fixation, in temporal order within each `session` (one viewer and block)."""
+    logs = []
+    for path in sorted((root / "eyetracker_logs").glob("*_fixations.csv")):
+        block, viewer = path.name.split("_")[:2]
+        log = pd.read_csv(path, usecols=[*LOG_COLUMNS]).rename(columns=LOG_COLUMNS)
+        logs.append(log.assign(viewer=viewer, session=f"{block}_{viewer}"))
+    return pd.concat(logs, ignore_index=True)
 
 
-def load_fixations(root: Path, name: str, duration: int) -> np.ndarray:
+class Gaze:
     """
-    Binary map of the fixated pixels.
+    Fixations of each screenshot, and the maps computed from them.
 
-    In a JPEG map, compression adds faint pixels around each fixation. A
-    threshold in the middle of the range removes them and keeps the fixations.
+    The published maps show one gaze sample from the end of each fixation. This class
+    uses the position of the fixation. It drops fixations that started on the previous
+    screenshot. `docs/ueyes.md` gives the reasons. `published=True` reproduces the
+    published maps.
     """
-    fixations = np.asarray(_gray(map_path(root, "fixmaps", duration, name))) > 127
-    if not fixations.any():
-        raise ValueError(f"{name}: no fixation at {duration} s")
-    return fixations
+
+    def __init__(
+        self, root: Path, published: bool = False, logs: pd.DataFrame | None = None
+    ) -> None:
+        self.root, self.published = Path(root), published
+        logs = read_logs(self.root) if logs is None else logs
+        if published:
+            logs = logs[logs["sample_valid"] == 1].drop(columns=["x", "y"])
+            logs = logs.rename(columns={"sample_x": "x", "sample_y": "y"})
+        else:
+            logs = logs[logs["onset"] >= ONSET]
+        logs = logs[["name", "viewer", "x", "y", "onset", "duration"]]
+        self._rows = {Path(name).stem: rows for name, rows in logs.groupby("name")}
+
+    def points(self, name: str, duration: int) -> pd.DataFrame:
+        """
+        Fixations of the first `duration` seconds on the screenshot.
+
+        `x` and `y` are fractions of its width and height. `weight` is the viewing time.
+        """
+        rows, (height, width) = self._rows[name], shown_size(self.root, name)
+        x = 0.5 + (rows["x"] - 0.5) * SCREEN[0] / width
+        y = 0.5 + (rows["y"] - 0.5) * SCREEN[1] / height
+        end = rows["onset"] + rows["duration"]
+        if self.published:  # The published 7 s maps contain all fixations.
+            time, weight = (end <= duration) | (duration == max(DURATIONS)), rows["duration"]
+        else:
+            time, weight = rows["onset"] < duration, end.clip(upper=duration) - rows["onset"]
+        keep = time & x.between(0, 1, inclusive="left") & y.between(0, 1, inclusive="left")
+        points = pd.DataFrame({"x": x, "y": y, "weight": weight, "viewer": rows["viewer"]})[keep]
+        if points.empty:
+            raise ValueError(f"{name}: no fixation within {duration} s")
+        return points
+
+    def density(self, name: str, points: pd.DataFrame, shape: tuple[int, int]) -> np.ndarray:
+        """Blurred viewing time on a grid of `shape`, with a sum of 1."""
+        grid = np.zeros(shape)
+        np.add.at(grid, cells(points, shape), points["weight"])
+        blurred = gaussian_filter(grid, BLUR * np.divide(shape, shown_size(self.root, name)))
+        return (blurred / blurred.sum()).astype(np.float32)
+
+    def grid(self, name: str) -> tuple[int, int]:
+        """Grid for the evaluation. One cell covers 2 x 2 screen pixels."""
+        height, width = shown_size(self.root, name)
+        return max(1, round(height / 2)), max(1, round(width / 2))
 
 
-def category_means(root: Path, table: pd.DataFrame, duration: int, size: int = 128) -> dict:
+def cells(points: pd.DataFrame, shape: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:
+    """Row and column of each point on a grid of `shape`."""
+    return (points["y"] * shape[0]).to_numpy(int), (points["x"] * shape[1]).to_numpy(int)
+
+
+def fixation_map(points: pd.DataFrame, shape: tuple[int, int]) -> np.ndarray:
+    """Binary map of the fixated cells."""
+    fixated = np.zeros(shape, dtype=bool)
+    fixated[cells(points, shape)] = True
+    return fixated
+
+
+def category_means(gaze: Gaze, table: pd.DataFrame, duration: int, size: int = 128) -> dict:
     """
     Mean density of the images in `table` per category, on a `size` x `size` grid.
 
@@ -76,12 +162,8 @@ def category_means(root: Path, table: pd.DataFrame, duration: int, size: int = 1
     """
     means = {}
     for category, names in table.groupby("category")["id"]:
-        total = np.zeros((size, size), dtype=np.float64)
-        for name in names:
-            heat = Image.fromarray(load_heatmap(root, name, duration))
-            grid = np.asarray(heat.resize((size, size), Image.Resampling.BOX), dtype=np.float64)
-            total += grid / grid.sum()
-        means[category] = (total / len(names)).astype(np.float32)
+        maps = [gaze.density(name, gaze.points(name, duration), (size, size)) for name in names]
+        means[category] = np.mean(maps, axis=0)
     return means
 
 
@@ -93,14 +175,22 @@ def letterbox(height: int, width: int, size: int = SIZE) -> tuple[int, int, int,
 
 
 def near_duplicate_groups(root: Path, names: list[str]) -> np.ndarray:
-    """Group ids: connected components of pairs with a small perceptual hash distance."""
-    hashes = []
-    for name in names:
-        with Image.open(image_path(root, name)) as image:
-            hashes.append(imagehash.phash(image.convert("RGB")).hash.ravel())
-    bits = np.stack(hashes).astype(np.float32)
-    distance = bits @ (1 - bits).T + (1 - bits) @ bits.T
-    return connected_components(distance <= HASH_DISTANCE, directed=False)[1]
+    """
+    Group ids: connected components of screenshots with similar edges.
+
+    UEyes contains posters in up to eight background colors. Edges ignore the color.
+    A perceptual hash misses many of these copies.
+    """
+
+    def edges(name: str) -> np.ndarray:
+        image = load_image(root, name).resize((256, 256))
+        pixels = np.asarray(image, dtype=np.float32)
+        strength = np.sqrt(np.hypot(*np.gradient(pixels, axis=(0, 1))).max(axis=2))
+        return strength.reshape(64, 4, 64, 4).mean(axis=(1, 3)).ravel()
+
+    with ThreadPoolExecutor() as pool:
+        similarity = np.corrcoef(list(pool.map(edges, names)))
+    return connected_components(similarity >= SIMILARITY, directed=False)[1]
 
 
 def make_split(root: Path, path: Path, seed: int = 0) -> pd.DataFrame:
@@ -111,7 +201,7 @@ def make_split(root: Path, path: Path, seed: int = 0) -> pd.DataFrame:
     in the test set are `dropped`. About 10 % of the other training images are
     `val`, grouped by near-duplicates and stratified by category.
     """
-    csv = pd.read_csv(root / "image_types.csv", dtype=str)
+    csv = pd.read_csv(root / "image_types.csv", sep=";", dtype=str)
     missing = set(CSV_COLUMNS.values()) - set(csv.columns)
     if missing:
         raise ValueError(f"image_types.csv misses {sorted(missing)}; it has {list(csv.columns)}")
@@ -119,14 +209,10 @@ def make_split(root: Path, path: Path, seed: int = 0) -> pd.DataFrame:
     table["id"] = [Path(name).stem for name in table.pop("name")]
     if table["id"].duplicated().any():
         raise ValueError("image_types.csv lists an image twice")
-
-    def category(value: str) -> str:
-        for prefix in CATEGORIES:
-            if value.lower().startswith(prefix):
-                return prefix
-        raise ValueError(f"unknown category {value!r}")
-
-    table["category"] = table["category"].map(category)
+    if set(table["category"]) != set(CATEGORIES):
+        raise ValueError(f"unknown categories in {sorted(set(table['category']))}")
+    # A spreadsheet changed some block numbers to the form "1,00E+00".
+    table["block"] = table["block"].str.replace(",", ".").astype(float).astype(int)
     table["split"] = table["split"].str.lower()
     if set(table["split"]) != {"train", "test"}:
         raise ValueError(f"expected train and test, got {sorted(set(table['split']))}")
@@ -156,8 +242,8 @@ class UEyes(Dataset):
     `heatmaps` sum to 1 over the valid pixels of `mask`. `fixations` are binary.
     """
 
-    def __init__(self, root: Path, split_csv: Path, split: str, size: int = SIZE) -> None:
-        self.root, self.size = Path(root), size
+    def __init__(self, gaze: Gaze, split_csv: Path, split: str, size: int = SIZE) -> None:
+        self.gaze, self.size = gaze, size
         self.table = read_split(split_csv, split)
 
     def __len__(self) -> int:
@@ -165,25 +251,21 @@ class UEyes(Dataset):
 
     def __getitem__(self, index: int) -> dict:
         name, size = self.table.at[index, "id"], self.size
-        with Image.open(image_path(self.root, name)) as image:
-            rgb = image.convert("RGB")
+        rgb = load_image(self.gaze.root, name)
         top, left, h, w = letterbox(rgb.height, rgb.width, size)
         square = Image.new("RGB", (size, size), PAD_COLOR)
         square.paste(rgb.resize((w, h), Image.Resampling.BILINEAR), (left, top))
+        area = (..., slice(top, top + h), slice(left, left + w))
         mask = torch.zeros(1, size, size, dtype=torch.bool)
-        mask[:, top : top + h, left : left + w] = True
+        mask[area] = True
         heatmaps = torch.zeros(len(DURATIONS), size, size)
         fixations = torch.zeros(len(DURATIONS), size, size)
-        for i, duration in enumerate(DURATIONS):
-            heat = Image.fromarray(load_heatmap(self.root, name, duration))
-            heat = torch.from_numpy(np.array(heat.resize((w, h), Image.Resampling.BILINEAR)))
-            if heat.sum() <= 0:
-                raise ValueError(f"{name}: empty heatmap at {duration} s")
-            heatmaps[i, top : top + h, left : left + w] = heat / heat.sum()
-            # Move the fixated points instead of resizing, so none get lost.
-            fix = load_fixations(self.root, name, duration)
-            y, x = np.nonzero(fix)
-            fixations[i, top + y * h // fix.shape[0], left + x * w // fix.shape[1]] = 1
+        points = [self.gaze.points(name, duration) for duration in DURATIONS]
+        density = np.stack([self.gaze.density(name, p, (h, w)) for p in points])
+        heatmaps[area] = torch.from_numpy(density)
+        fixations[area] = torch.from_numpy(
+            np.stack([fixation_map(p, (h, w)) for p in points])
+        ).float()
         return {
             "id": name,
             "image": torch.from_numpy(np.array(square)).permute(2, 0, 1) / 255,

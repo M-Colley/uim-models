@@ -43,6 +43,11 @@ class Dataset:
     files: tuple[DataFile, ...]
 
 
+def data_dir() -> Path:
+    """Directory of all datasets: the environment variable `UIM_MODELS_DATA` or `data`."""
+    return Path(os.environ.get("UIM_MODELS_DATA", "data"))
+
+
 def load_manifest(path: Path) -> list[Dataset]:
     """Read `[[dataset]]` entries from a TOML manifest and validate the checksums."""
     with path.open("rb") as f:

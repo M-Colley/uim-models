@@ -86,7 +86,7 @@ I did not read the UEyes paper for a statement on screenshot rights, so that poi
 | timm | Code | https://github.com/huggingface/pytorch-image-models/blob/main/LICENSE | "Apache License Version 2.0, January 2004" | QUALIFIES |
 | DINOv2 ViT-S/14 reg4 on Hugging Face | Weights | https://huggingface.co/timm/vit_small_patch14_reg4_dinov2.lvd142m | "license: apache-2.0" | QUALIFIES (training data: see LVD-142M above) |
 
-The timm, Hugging Face, lightning, fsspec, imagehash, and scikit-learn rows were read on 2026-12-26.
+The timm, Hugging Face, lightning, fsspec, and scikit-learn rows were read on 2026-12-26.
 
 ## F. Training libraries
 
@@ -94,7 +94,6 @@ The timm, Hugging Face, lightning, fsspec, imagehash, and scikit-learn rows were
 |---|---|---|---|---|
 | lightning | Code | https://github.com/Lightning-AI/pytorch-lightning/blob/master/LICENSE | "Apache License Version 2.0, January 2004" | QUALIFIES |
 | fsspec | Code | https://github.com/fsspec/filesystem_spec/blob/master/LICENSE | "BSD 3-Clause License" | QUALIFIES |
-| imagehash | Code | https://github.com/JohannesBuchner/imagehash/blob/master/LICENSE | "Redistribution and use in source and binary forms, with or without modification, are permitted" | QUALIFIES (BSD-2-Clause) |
 | scikit-learn | Code | https://github.com/scikit-learn/scikit-learn/blob/main/COPYING | "BSD 3-Clause License" | QUALIFIES |
 
 ## E. Evaluation library

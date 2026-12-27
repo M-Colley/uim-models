@@ -9,6 +9,7 @@ import torch
 
 from uim_models.evaluate import MEASURES
 from uim_models.training import fit, load_config
+from uim_models.ueyes import make_split
 
 ROOT = Path(__file__).parents[1]
 
@@ -48,7 +49,7 @@ def test_train_resume_predict_evaluate(ueyes_root, tmp_path):
     script("predict")([str(run)])
     prediction = np.load(run / "predictions" / "7s" / "s0.npy")
     assert prediction.dtype == np.float16
-    assert prediction.shape == (40, 80)
+    assert prediction.shape == (28, 56)
     assert prediction.max() == 1
 
     out = tmp_path / "results"
@@ -73,3 +74,13 @@ def test_train_resume_predict_evaluate(ueyes_root, tmp_path):
     assert (row["low"] < row["mean"]).all() and (row["mean"] < row["high"]).all()
     assert row["diff_low"].notna().all()
     assert "## Differences to ours" in (out / "results.md").read_text(encoding="utf-8")
+
+
+def test_baselines_on_the_published_maps(ueyes_root, tmp_path):
+    split, out = tmp_path / "split.csv", tmp_path / "results"
+    make_split(ueyes_root, split)
+    arguments = [f"--data={ueyes_root}", f"--split={split}", f"--out={out}"]
+    script("evaluate")([*arguments, "--published", "--resamples=500"])
+    table = pd.read_csv(out / "results.csv")
+    assert set(table["model"]) == {"center_bias", "category_mean"}
+    assert set(table["duration"]) == {1, 3, 7}

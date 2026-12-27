@@ -1,9 +1,10 @@
 import numpy as np
 import pytest
 import torch
+from conftest import write_log
 from PIL import Image
 
-from uim_models.ueyes import UEyes, letterbox, load_fixations, make_split, map_path
+from uim_models.ueyes import BLUR, Gaze, UEyes, letterbox, load_image, make_split
 
 
 def test_letterbox():
@@ -13,10 +14,11 @@ def test_letterbox():
 
 def test_split_has_no_leakage(ueyes_root, tmp_path):
     table = make_split(ueyes_root, tmp_path / "split.csv").set_index("id")
-    assert table.at["t0", "split"] == "dropped"  # duplicate of a test image
+    assert table.at["t0", "split"] == "dropped"  # a test image in other colors
     assert table.at["t1", "group"] == table.at["t2", "group"]
     assert table.at["t1", "split"] == table.at["t2", "split"]
     assert (table.loc[[f"s{i}" for i in range(8)], "split"] == "test").all()
+    assert (table["block"] == 1).all()
     groups = {name: set(part["group"]) for name, part in table.groupby("split")}
     assert not groups["train"] & groups["val"]
     assert not (groups["train"] | groups["val"]) & groups["test"]
@@ -25,7 +27,7 @@ def test_split_has_no_leakage(ueyes_root, tmp_path):
 
 def test_item(ueyes_root, tmp_path):
     make_split(ueyes_root, tmp_path / "split.csv")
-    data = UEyes(ueyes_root, tmp_path / "split.csv", "test", size=56)
+    data = UEyes(Gaze(ueyes_root), tmp_path / "split.csv", "test", size=56)
     for item in (data[0], data[1]):  # landscape and portrait
         mask = item["mask"][0]
         assert item["image"].shape == (3, 56, 56)
@@ -36,14 +38,57 @@ def test_item(ueyes_root, tmp_path):
         assert set(torch.unique(item["fixations"]).tolist()) == {0.0, 1.0}
 
 
-def test_fixations_in_jpeg_maps(ueyes_root):
-    path = map_path(ueyes_root, "fixmaps", 3, "s7")
-    assert path.suffix == ".jpg"
-    points = np.zeros((40, 80), dtype=np.uint8)
-    points[[3, 20, 21, 37], [5, 60, 61, 9]] = 255
-    Image.fromarray(points).save(path)
-    assert np.count_nonzero(np.asarray(Image.open(path))) > 4  # compression adds faint pixels
-    assert np.array_equal(load_fixations(ueyes_root, "s7", 3), points > 0)
-    Image.fromarray(points // 3).save(path)
+def one_viewer(root, *rows):
+    """Gaze data of `s0` (landscape) from one viewer."""
+    for path in (root / "eyetracker_logs").iterdir():
+        path.unlink()
+    write_log(root, "KH001", [("s0.png", *row) for row in rows])
+
+
+def test_points(ueyes_root):
+    one_viewer(
+        ueyes_root,
+        (0.0, 0.3, 0.1, 0.1, 0.9, 0.8, 1),  # started on the previous screenshot
+        (0.4, 0.4, 0.5, 0.5, 0.25, 0.5, 1),
+        (0.9, 0.5, 0.75, 0.7, 0.5, 0.5, 0),  # ends after 1 s, invalid sample
+        (2.0, 0.5, 0.5, 0.05, 0.5, 0.5, 1),  # above the screenshot
+        (2.6, 0.2, 0.25, 0.3, 0.5, 0.05, 1),
+    )
+    # The screenshot of 80 x 40 pixels covers 1920 x 960 of the 1920 x 1200 screen pixels.
+    gaze = Gaze(ueyes_root)
+    first = gaze.points("s0", 1)
+    assert first["x"].tolist() == pytest.approx([0.5, 0.75])
+    assert first["y"].tolist() == pytest.approx([0.5, 0.75])
+    assert first["weight"].tolist() == pytest.approx([0.4, 0.1])
+    assert gaze.points("s0", 3)["y"].tolist() == pytest.approx([0.5, 0.75, 0.25])
+    published = Gaze(ueyes_root, published=True)
+    assert published.points("s0", 1)["x"].tolist() == pytest.approx([0.9, 0.25])
+    assert published.points("s0", 7)["x"].tolist() == pytest.approx([0.9, 0.25, 0.5])
+    assert published.points("s0", 7)["weight"].tolist() == pytest.approx([0.3, 0.4, 0.5])
+
+
+def test_no_fixation(ueyes_root):
+    one_viewer(ueyes_root, (0.0, 7.0, 0.5, 0.5, 0.5, 0.5, 1), (2.0, 1.0, 0.5, 0.5, 0.5, 0.5, 1))
     with pytest.raises(ValueError, match="no fixation"):
-        load_fixations(ueyes_root, "s7", 3)
+        Gaze(ueyes_root).points("s0", 1)
+
+
+@pytest.mark.parametrize("shape", [(240, 480), (300, 300)])
+def test_blur_is_round_on_the_screen(ueyes_root, shape):
+    one_viewer(ueyes_root, (0.5, 0.4, 0.5, 0.5, 0.5, 0.5, 1))
+    gaze = Gaze(ueyes_root)
+    density = gaze.density("s0", gaze.points("s0", 1), shape).astype(float)
+    assert density.sum() == pytest.approx(1)
+    for axis, length in enumerate((960, 1920)):
+        position = (np.arange(shape[axis]) + 0.5) * length / shape[axis]
+        marginal = density.sum(1 - axis)
+        variance = marginal @ position**2 - (marginal @ position) ** 2
+        assert np.sqrt(variance) == pytest.approx(BLUR, rel=0.02)
+
+
+def test_transparent_pixels_become_white(ueyes_root):
+    pixels = np.zeros((40, 80, 4), dtype=np.uint8)
+    pixels[:, 40:, 3] = 255
+    Image.fromarray(pixels).save(ueyes_root / "images" / "s0.png")
+    rgb = np.asarray(load_image(ueyes_root, "s0"))
+    assert (rgb[:, :40] == 255).all() and (rgb[:, 40:] == 0).all()

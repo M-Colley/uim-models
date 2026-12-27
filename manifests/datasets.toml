@@ -22,12 +22,12 @@
 name = "ueyes"
 license = "CC-BY-4.0"
 license_url = "https://doi.org/10.5281/zenodo.8010312"
-approved = false
+approved = true  # by the maintainer on 2026-12-27
 
 [[dataset.file]]
 url = "https://zenodo.org/records/8010312/files/UEyes_dataset.zip"
 size = 12912746325
-sha256 = ""  # printed by the first download
+sha256 = "6051c58824af715f5d96b75e04b3fd2e94b32caf5e64436be5ecf54374ca59c5"  # of the members
 members = [
   "UEyes_dataset/README.md",
   "UEyes_dataset/image_types.csv",
