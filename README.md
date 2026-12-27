@@ -35,7 +35,7 @@ The script skips files that are present with the right checksum, so it resumes a
 
 ## Train, predict, and evaluate
 
-`splits/ueyes.csv` assigns each UEyes image to training, validation, or test. Its image names, categories, and blocks come from UEyes (Jiang et al., CHI 2023, CC BY 4.0). The gaze maps are computed from the eye tracker logs, because the published maps show the gaze at the end of each fixation. `docs/ueyes.md` explains the maps, the split, and the baselines. `docs/training.md` contains the protocol for the choice of settings and for the test.
+`splits/ueyes.csv` assigns each UEyes image to training, validation, or test. Its image names, categories, and blocks come from UEyes (Jiang et al., CHI 2023, CC BY 4.0). The gaze maps are computed from the eye tracker logs, because the published maps show the gaze at the end of each fixation. `docs/ueyes.md` explains the maps, the split, and the baselines. `docs/training.md` contains the protocol and the results. `model_cards/` describes each trained model.
 
 ```
 uv run python scripts/train.py --config configs/umsi_dinov2.toml --search   # compare settings

@@ -1,6 +1,6 @@
-# Training on UEyes: protocol
+# Training on UEyes: protocol and results
 
-This protocol describes how this repository trains and tests its saliency models for User Interface Metrics (UIM). It was committed before the first search run.
+This document describes how this repository trains and tests its saliency models for User Interface Metrics (UIM). The protocol was committed before the first search run. The two sections with results were added later.
 
 ## Models
 
@@ -59,6 +59,22 @@ The 108 test images are scored after all settings are chosen. The scores of an i
 A model becomes a candidate for UIM if its CC exceeds the mean map of the category at every duration that it predicts. The lower limit of the interval of the difference must be above zero. The mean map uses the category of a test image and ignores its content. The maintainer decides on the integration.
 
 UIM contains the original models. m9 predicts one map, which is scored at all three durations. m30 predicts maps for 0.5 s, 3 s, and 5 s, and only its 3 s map has a counterpart in UEyes.
+
+## Results on the test images
+
+The test images were scored once, after the chosen settings were committed. The table shows the mean CC over the 108 images with 95 % intervals. The files in `model_cards/` contain all measures and the CC of each category.
+
+| Duration | Mean map of the category | MD-SEM | UMSI | Noise ceiling |
+| --- | --- | --- | --- | --- |
+| 1 s | 0.454 [0.426, 0.484] | 0.633 [0.600, 0.664] |  | 0.734 [0.704, 0.762] |
+| 3 s | 0.442 [0.408, 0.476] | 0.736 [0.707, 0.761] |  | 0.837 [0.819, 0.853] |
+| 7 s | 0.418 [0.387, 0.448] | 0.743 [0.719, 0.764] | 0.742 [0.718, 0.763] | 0.862 [0.849, 0.875] |
+
+Both models meet the criterion for a candidate. The CC of MD-SEM exceeds the mean map of the category by 0.179 [0.150, 0.210] at 1 s, 0.294 [0.261, 0.329] at 3 s, and 0.325 [0.292, 0.358] at 7 s. The CC of UMSI exceeds it by 0.324 [0.293, 0.356] at 7 s. The lower limits are above zero in each of the four categories as well. The models reach 86 % to 88 % of the noise ceiling, which is the expected CC of a perfect model.
+
+We also compared UMSI with MD-SEM at 7 s. This comparison was added after the test and is exploratory. The difference in CC (UMSI minus MD-SEM) is -0.001 [-0.010, 0.008] on the test images and 0.004 [-0.002, 0.011] on the validation images. We found no statistically significant difference. MD-SEM also predicts maps for 1 s and 3 s, so one model could replace both m9 and m30.
+
+The comparison with m9, m30, and the ResNet-50 encoder is open, because the download of their weights is not approved yet.
 
 ## Limits of the comparison
 
