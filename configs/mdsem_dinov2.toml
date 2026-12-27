@@ -5,3 +5,8 @@ seeds = [1, 2, 3]
 data = "ueyes/UEyes_dataset"
 split = "splits/ueyes.csv"
 nss_weight = 1.0
+
+# `scripts/train.py --search` compares these values on the validation images.
+[search]
+lr = [1e-4, 3e-4, 1e-3]
+nss_weight = [1.0, 10.0]

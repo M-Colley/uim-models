@@ -16,7 +16,17 @@ from pysaliency.metrics import CC
 
 from uim_models.data import data_dir
 from uim_models.evaluate import bootstrap
-from uim_models.ueyes import DURATIONS, ONSET, SCREEN, Gaze, cells, image_path, read_logs
+from uim_models.ueyes import (
+    DURATIONS,
+    ONSET,
+    SCREEN,
+    Gaze,
+    agreement,
+    cells,
+    image_path,
+    read_logs,
+    viewer_maps,
+)
 
 HALF = 3  # smallest number of viewers in each half
 
@@ -48,31 +58,21 @@ def distances(logs: pd.DataFrame) -> dict[str, float]:
     }
 
 
-def maps(gaze: Gaze, name: str, duration: int, splits: int = 10) -> dict[str, float]:
+def maps(gaze: Gaze, name: str, duration: int) -> dict[str, float]:
     points = gaze.points(name, duration)
     file, folder = image_path(gaze.root, name).name, gaze.root / "saliency_maps"
     with Image.open(folder / f"fixmaps_{duration}s" / file) as image:
         discs = np.asarray(image.convert("L")) > 127
-    height, width = (max(1, n // 4) for n in gaze.grid(name))
+    height, width = (max(1, n // 2) for n in gaze.grid(name))
     with Image.open(folder / f"heatmaps_{duration}s" / file) as image:
         small = image.convert("L").resize((width, height), Image.Resampling.BOX)
     density = gaze.density(name, points, (height, width))
-    result = {
+    viewers = viewer_maps(gaze, name, duration)
+    return {
         "disc": discs[cells(points, discs.shape)].mean(),
         "published": CC(density, np.asarray(small, dtype=float)),
-        "agreement": np.nan,
+        "agreement": agreement(viewers) if len(viewers) >= 2 * HALF else np.nan,
     }
-    viewers = np.sort(gaze.points(name, max(DURATIONS))["viewer"].unique())
-    half = len(viewers) // 2
-    if half >= HALF:
-        rng, values = np.random.default_rng(0), []
-        for _ in range(splits):
-            order = rng.permutation(viewers)
-            parts = [points[points["viewer"].isin(v)] for v in (order[:half], order[half:])]
-            if all(len(part) for part in parts):
-                values.append(CC(*(gaze.density(name, part, (height, width)) for part in parts)))
-        result["agreement"] = np.mean(values) if values else np.nan
-    return result
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -93,10 +93,8 @@ def main(argv: list[str] | None = None) -> None:
         "this repository with the sample position": Gaze(args.data, logs=samples),
         "published": Gaze(args.data, published=True, logs=logs),
     }
-    # The Spearman-Brown formula gives the reliability of the map of all viewers. Its square
-    # root is the expected correlation with the map of infinitely many viewers.
     header = ["Duration", "Maps", "On a disc", "CC with the published heatmap"]
-    header += ["Agreement of viewers", "Difference to this repository", "Largest expected CC", "n"]
+    header += ["Agreement of viewers", "Difference to this repository", "n"]
     print("\n| " + " | ".join(header) + " |\n| " + " | ".join(["---"] * len(header)) + " |")
     with ThreadPoolExecutor() as pool:
         for duration in DURATIONS:
@@ -104,18 +102,16 @@ def main(argv: list[str] | None = None) -> None:
             for label, gaze in variants.items():
                 rows = pool.map(lambda name, g=gaze, d=duration: maps(g, name, d), names)
                 table = pd.DataFrame(rows)
-                agreement = table["agreement"].to_numpy()
-                reference = agreement if reference is None else reference
-                r = np.nanmean(agreement)
+                values = table["agreement"].to_numpy()
+                reference = values if reference is None else reference
                 columns = [
                     f"{duration} s",
                     label,
                     f"{table['disc'].mean():.1%}",
                     f"{table['published'].mean():.3f}",
-                    interval(agreement),
-                    interval(agreement - reference) if label != "this repository" else "",
-                    f"{np.sqrt(2 * r / (1 + r)):.2f}",
-                    str(np.isfinite(agreement).sum()),
+                    interval(values),
+                    interval(values - reference) if label != "this repository" else "",
+                    str(np.isfinite(values).sum()),
                 ]
                 print("| " + " | ".join(columns) + " |")
 

@@ -1,7 +1,14 @@
 import numpy as np
 import pytest
 
-from uim_models.evaluate import MEASURES, bootstrap, center_bias, per_image_scores
+from uim_models.evaluate import (
+    MEASURES,
+    Interval,
+    bootstrap,
+    center_bias,
+    noise_ceiling,
+    per_image_scores,
+)
 
 
 def sample(rng, n=6, shape=(24, 32)):
@@ -34,3 +41,14 @@ def test_bootstrap_interval_contains_mean():
     scores = np.random.default_rng(1).normal(0.5, 0.1, 50)
     interval = bootstrap(scores, n_resamples=2000)
     assert interval.low < interval.mean < interval.high
+
+
+def test_noise_ceiling_matches_simulated_viewers():
+    rng = np.random.default_rng(0)
+    truth = rng.normal(size=50_000)
+    viewers = truth + rng.normal(scale=3, size=(8, 50_000))
+    halves = np.corrcoef(viewers[:4].mean(axis=0), viewers[4:].mean(axis=0))[0, 1]
+    measured = np.corrcoef(viewers.mean(axis=0), truth)[0, 1]
+    assert noise_ceiling(Interval(halves, -0.1, 1)).mean == pytest.approx(measured, abs=0.02)
+    assert noise_ceiling(Interval(halves, -0.1, 1)).low == 0
+    assert noise_ceiling(Interval(halves, -0.1, 1)).high == 1

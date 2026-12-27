@@ -35,12 +35,17 @@ The script skips files that are present with the right checksum, so it resumes a
 
 ## Train, predict, and evaluate
 
-`splits/ueyes.csv` assigns each UEyes image to training, validation, or test. Its image names, categories, and blocks come from UEyes (Jiang et al., CHI 2023, CC BY 4.0). The gaze maps are computed from the eye tracker logs, because the published maps show the gaze at the end of each fixation. `docs/ueyes.md` explains the maps, the split, and the baselines. A rerun of the training resumes from the last checkpoint.
+`splits/ueyes.csv` assigns each UEyes image to training, validation, or test. Its image names, categories, and blocks come from UEyes (Jiang et al., CHI 2023, CC BY 4.0). The gaze maps are computed from the eye tracker logs, because the published maps show the gaze at the end of each fixation. `docs/ueyes.md` explains the maps, the split, and the baselines. `docs/training.md` contains the protocol for the choice of settings and for the test.
 
 ```
-uv run python scripts/train.py --config configs/mdsem_dinov2.toml   # all seeds
-uv run python scripts/predict.py runs/mdsem_dinov2-seed1
-uv run python scripts/evaluate.py ours=runs/mdsem_dinov2-seed1/predictions
+uv run python scripts/train.py --config configs/umsi_dinov2.toml --search   # compare settings
+uv run python scripts/train.py --config configs/umsi_dinov2.toml            # chosen settings
+uv run python scripts/predict.py runs/umsi_dinov2-lr0.0003-seed1 runs/umsi_dinov2-lr0.0003-seed2
+uv run python scripts/evaluate.py \
+    ours=runs/umsi_dinov2-lr0.0003-seed1/predictions/test \
+    ours=runs/umsi_dinov2-lr0.0003-seed2/predictions/test
 ```
 
-A prediction folder of another model holds `<duration>s/<id>.npy` maps that cover the screenshot at any resolution. `evaluate.py` adds two baselines without image content: a centered Gaussian and the mean training map of the category. `--reference` selects the model or baseline for the paired differences.
+`--search` trains every combination in the `[search]` table of the configuration with all seeds. A rerun skips finished runs and resumes an interrupted one. Two runs with the same seed on the same machine give identical weights. A resumed run differs slightly from an uninterrupted one. Training on UEyes needs about 9 GB of main memory and 3 GB of GPU memory.
+
+`evaluate.py` averages the scores of folders with the same name, so the seeds of a model count as one model. It adds two baselines without image content: a centered Gaussian and the mean training map of the category. It also reports the noise ceiling, which is the expected CC of a perfect model. `--subset val` scores the validation images. `--reference` selects the model or baseline for the paired differences. The folder of another model holds `<duration>s/<id>.npy` maps that cover the screenshot at any resolution.

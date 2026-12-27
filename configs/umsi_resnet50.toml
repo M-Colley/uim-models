@@ -5,3 +5,7 @@ seeds = [1, 2, 3]
 data = "ueyes/UEyes_dataset"
 split = "splits/ueyes.csv"
 duration = 7
+
+# `scripts/train.py --search` compares these values on the validation images.
+[search]
+lr = [1e-4, 3e-4, 1e-3]

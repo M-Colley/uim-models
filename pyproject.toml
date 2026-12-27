@@ -70,6 +70,10 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "NPY"]
 
+# `scripts/predict_uim.py` runs with UIM, which is not a dependency.
+[tool.ty.analysis]
+allowed-unresolved-imports = ["uim.**"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["gpu: needs a CUDA device", "network: downloads files"]

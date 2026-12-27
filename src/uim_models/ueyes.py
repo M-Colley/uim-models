@@ -107,6 +107,11 @@ class Gaze:
             logs = logs[logs["onset"] >= ONSET]
         logs = logs[["name", "viewer", "x", "y", "onset", "duration"]]
         self._rows = {Path(name).stem: rows for name, rows in logs.groupby("name")}
+        self.names = sorted(self._rows)
+
+    def viewers(self, name: str) -> list[str]:
+        """Viewers with a fixation on the screenshot."""
+        return sorted(self.points(name, max(DURATIONS))["viewer"].unique())
 
     def points(self, name: str, duration: int) -> pd.DataFrame:
         """
@@ -136,9 +141,9 @@ class Gaze:
         return (blurred / blurred.sum()).astype(np.float32)
 
     def grid(self, name: str) -> tuple[int, int]:
-        """Grid for the evaluation. One cell covers 2 x 2 screen pixels."""
+        """Grid for the evaluation. One cell covers 4 x 4 screen pixels."""
         height, width = shown_size(self.root, name)
-        return max(1, round(height / 2)), max(1, round(width / 2))
+        return max(1, round(height / 4)), max(1, round(width / 4))
 
 
 def cells(points: pd.DataFrame, shape: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:
@@ -165,6 +170,31 @@ def category_means(gaze: Gaze, table: pd.DataFrame, duration: int, size: int = 1
         maps = [gaze.density(name, gaze.points(name, duration), (size, size)) for name in names]
         means[category] = np.mean(maps, axis=0)
     return means
+
+
+def viewer_maps(gaze: Gaze, name: str, duration: int) -> np.ndarray:
+    """Map of each viewer as a `(viewers, cells)` array. Their sum is the map of all viewers."""
+    points, (height, width) = gaze.points(name, duration), gaze.grid(name)
+    shape = max(1, height // 2), max(1, width // 2)
+    viewers = gaze.viewers(name)
+    maps = np.zeros((len(viewers), shape[0] * shape[1]))
+    for row, viewer in zip(maps, viewers, strict=True):
+        own = points[points["viewer"] == viewer]
+        time = own["weight"].sum()
+        if time > 0:  # some viewers have no fixation within 1 s
+            row[:] = gaze.density(name, own, shape).ravel() * time
+    return maps
+
+
+def agreement(maps: np.ndarray, splits: int = 10) -> float:
+    """Mean CC between the maps of two random halves of the viewers."""
+    rng, half, values = np.random.default_rng(0), len(maps) // 2, []
+    for _ in range(splits):
+        order = rng.permutation(len(maps))
+        halves = maps[order[:half]].sum(axis=0), maps[order[half:]].sum(axis=0)
+        if all(part.any() for part in halves):
+            values.append(np.corrcoef(halves)[0, 1])
+    return float(np.mean(values)) if values else np.nan
 
 
 def letterbox(height: int, width: int, size: int = SIZE) -> tuple[int, int, int, int]:
@@ -239,7 +269,9 @@ class UEyes(Dataset):
     """
     Letterboxed screenshots with maps for 1 s, 3 s, and 7 s.
 
-    `heatmaps` sum to 1 over the valid pixels of `mask`. `fixations` are binary.
+    `image` holds bytes. The maps have half its resolution. At the default size, one cell
+    covers 5 to 7 screen pixels, which is fine enough for a blur of 40 pixels. `heatmaps`
+    sum to 1 over the valid cells of `mask`. `fixations` are binary.
     """
 
     def __init__(self, gaze: Gaze, split_csv: Path, split: str, size: int = SIZE) -> None:
@@ -250,25 +282,23 @@ class UEyes(Dataset):
         return len(self.table)
 
     def __getitem__(self, index: int) -> dict:
-        name, size = self.table.at[index, "id"], self.size
+        name, size = self.table.at[index, "id"], self.size // 2
         rgb = load_image(self.gaze.root, name)
         top, left, h, w = letterbox(rgb.height, rgb.width, size)
-        square = Image.new("RGB", (size, size), PAD_COLOR)
-        square.paste(rgb.resize((w, h), Image.Resampling.BILINEAR), (left, top))
+        square = Image.new("RGB", (2 * size, 2 * size), PAD_COLOR)
+        square.paste(rgb.resize((2 * w, 2 * h), Image.Resampling.BILINEAR), (2 * left, 2 * top))
         area = (..., slice(top, top + h), slice(left, left + w))
         mask = torch.zeros(1, size, size, dtype=torch.bool)
         mask[area] = True
         heatmaps = torch.zeros(len(DURATIONS), size, size)
-        fixations = torch.zeros(len(DURATIONS), size, size)
+        fixations = torch.zeros(len(DURATIONS), size, size, dtype=torch.bool)
         points = [self.gaze.points(name, duration) for duration in DURATIONS]
         density = np.stack([self.gaze.density(name, p, (h, w)) for p in points])
         heatmaps[area] = torch.from_numpy(density)
-        fixations[area] = torch.from_numpy(
-            np.stack([fixation_map(p, (h, w)) for p in points])
-        ).float()
+        fixations[area] = torch.from_numpy(np.stack([fixation_map(p, (h, w)) for p in points]))
         return {
             "id": name,
-            "image": torch.from_numpy(np.array(square)).permute(2, 0, 1) / 255,
+            "image": torch.from_numpy(np.array(square)).permute(2, 0, 1),
             "mask": mask,
             "heatmaps": heatmaps,
             "fixations": fixations,

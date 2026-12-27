@@ -38,6 +38,7 @@ from torchvision.models import ResNet50_Weights, resnet50
 from torchvision.models.segmentation.deeplabv3 import ASPP
 
 DINOV2 = "vit_small_patch14_reg4_dinov2.lvd142m"
+REVISION = "c04b5193082a8d5b0c4856c7937384a48136c5de"  # of timm/<DINOV2> on Hugging Face
 DROPOUT = 0.3
 
 
@@ -58,7 +59,12 @@ class Encoder(nn.Module):
         super().__init__()
         self.name = name
         if name == "dinov2":
-            vit: Any = timm.create_model(DINOV2, pretrained=pretrained, dynamic_img_size=True)
+            vit: Any = timm.create_model(
+                DINOV2,
+                pretrained=pretrained,
+                pretrained_cfg_overlay={"hf_hub_id": f"timm/{DINOV2}@{REVISION}"},
+                dynamic_img_size=True,
+            )
             self.backbone = vit
             self.channels = vit.num_features
             blocks = list(vit.blocks)
@@ -95,6 +101,11 @@ class Encoder(nn.Module):
 
     def forward(self, image: torch.Tensor) -> torch.Tensor:
         x = (image - self.mean) / self.std
+        # On a GPU, bfloat16 halves the time of the encoder.
+        with torch.autocast(x.device.type, torch.bfloat16, enabled=x.is_cuda):
+            return self._features(x).float()
+
+    def _features(self, x: torch.Tensor) -> torch.Tensor:
         if self.name == "dinov2":
             return self.backbone.forward_intermediates(
                 x, indices=1, norm=True, intermediates_only=True

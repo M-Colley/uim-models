@@ -15,13 +15,13 @@ Maps with the fixation positions increase the agreement between viewers. We spli
 | Duration | Maps | Points on a published disc | CC with the published heatmap | Agreement between viewers (CC) | Difference to this repository |
 | --- | --- | --- | --- | --- | --- |
 | 1 s | this repository | 1.2 % | 0.569 | 0.435 [0.412, 0.458] |  |
-| 1 s | this repository, gaze sample as position | 69.7 % | 0.841 | 0.396 [0.374, 0.417] | -0.039 [-0.053, -0.025] |
+| 1 s | this repository, gaze sample as position | 69.7 % | 0.841 | 0.395 [0.374, 0.417] | -0.040 [-0.053, -0.026] |
 | 1 s | published | 100.0 % | 0.999 | 0.321 [0.302, 0.341] | -0.114 [-0.130, -0.098] |
 | 3 s | this repository | 3.1 % | 0.780 | 0.614 [0.594, 0.633] |  |
 | 3 s | this repository, gaze sample as position | 88.7 % | 0.976 | 0.529 [0.509, 0.548] | -0.085 [-0.094, -0.075] |
 | 3 s | published | 100.0 % | 0.999 | 0.522 [0.502, 0.541] | -0.092 [-0.102, -0.082] |
 | 7 s | this repository | 5.5 % | 0.825 | 0.652 [0.634, 0.670] |  |
-| 7 s | this repository, gaze sample as position | 100.0 % | 0.996 | 0.571 [0.552, 0.589] | -0.081 [-0.088, -0.075] |
+| 7 s | this repository, gaze sample as position | 100.0 % | 0.996 | 0.571 [0.552, 0.589] | -0.082 [-0.088, -0.075] |
 | 7 s | published | 100.0 % | 0.999 | 0.573 [0.554, 0.592] | -0.079 [-0.085, -0.072] |
 
 ## Fixations that started on the previous screenshot
@@ -46,20 +46,39 @@ Near-copies are screenshots whose edge maps correlate at 0.75 or higher. Edge ma
 
 ## Baselines
 
-Both baselines ignore the content of the screenshot. The table shows means over the 108 test images with 95 % bootstrap intervals. The agreement between viewers limits the possible CC. By the Spearman-Brown formula, a model that predicts the map of infinitely many viewers would reach about 0.78 at 1 s, 0.87 at 3 s, and 0.89 at 7 s.
+Both baselines ignore the content of the screenshot. The table shows means over the 108 test images with 95 % bootstrap intervals.
 
 | Duration | Baseline | CC | KLD | NSS | SIM | AUC-Judd | sAUC |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 s | mean map of the category | 0.454 [0.426, 0.484] | 1.304 [1.220, 1.386] | 1.479 [1.395, 1.572] | 0.374 [0.356, 0.393] | 0.856 [0.846, 0.866] | 0.527 [0.506, 0.550] |
-| 1 s | centered Gaussian | 0.083 [0.056, 0.110] | 2.082 [2.013, 2.152] | 0.262 [0.172, 0.352] | 0.200 [0.190, 0.211] | 0.604 [0.579, 0.629] | 0.488 [0.460, 0.516] |
-| 3 s | mean map of the category | 0.442 [0.408, 0.475] | 1.098 [1.032, 1.168] | 1.126 [1.041, 1.216] | 0.422 [0.405, 0.441] | 0.794 [0.778, 0.809] | 0.527 [0.504, 0.551] |
-| 3 s | centered Gaussian | 0.103 [0.068, 0.138] | 1.609 [1.544, 1.674] | 0.279 [0.198, 0.363] | 0.288 [0.276, 0.302] | 0.589 [0.566, 0.614] | 0.495 [0.469, 0.522] |
-| 7 s | mean map of the category | 0.418 [0.387, 0.448] | 0.887 [0.831, 0.944] | 0.838 [0.778, 0.899] | 0.479 [0.463, 0.497] | 0.735 [0.720, 0.748] | 0.524 [0.505, 0.543] |
-| 7 s | centered Gaussian | 0.200 [0.165, 0.233] | 1.142 [1.086, 1.202] | 0.398 [0.332, 0.464] | 0.398 [0.383, 0.413] | 0.619 [0.600, 0.639] | 0.499 [0.478, 0.521] |
+| 1 s | mean map of the category | 0.454 [0.426, 0.484] | 1.304 [1.221, 1.386] | 1.479 [1.395, 1.572] | 0.374 [0.355, 0.393] | 0.856 [0.846, 0.866] | 0.527 [0.506, 0.550] |
+| 1 s | centered Gaussian | 0.081 [0.053, 0.108] | 2.084 [2.014, 2.154] | 0.256 [0.166, 0.346] | 0.200 [0.190, 0.210] | 0.602 [0.577, 0.627] | 0.489 [0.461, 0.517] |
+| 3 s | mean map of the category | 0.442 [0.408, 0.476] | 1.098 [1.032, 1.168] | 1.127 [1.042, 1.217] | 0.422 [0.405, 0.441] | 0.794 [0.779, 0.809] | 0.527 [0.504, 0.550] |
+| 3 s | centered Gaussian | 0.100 [0.066, 0.136] | 1.610 [1.545, 1.676] | 0.275 [0.193, 0.359] | 0.288 [0.275, 0.301] | 0.588 [0.564, 0.613] | 0.495 [0.470, 0.522] |
+| 7 s | mean map of the category | 0.418 [0.387, 0.448] | 0.887 [0.831, 0.944] | 0.838 [0.778, 0.898] | 0.479 [0.463, 0.497] | 0.735 [0.721, 0.749] | 0.524 [0.505, 0.542] |
+| 7 s | centered Gaussian | 0.197 [0.162, 0.231] | 1.143 [1.087, 1.203] | 0.394 [0.328, 0.461] | 0.397 [0.382, 0.413] | 0.619 [0.599, 0.638] | 0.500 [0.478, 0.522] |
+
+## Largest possible CC
+
+The test images come from blocks 53, 54, and 55, which nine, four, and eight viewers saw. Their maps therefore contain noise, and even a model that predicts the map of infinitely many viewers cannot reach a CC of 1. `scripts/evaluate.py` estimates the CC of such a model as the noise ceiling. It correlates the maps of two random halves of the viewers, averages this agreement over images, and applies the Spearman-Brown formula. On the test images, the noise ceiling is 0.734 [0.704, 0.762] at 1 s, 0.837 [0.819, 0.853] at 3 s, and 0.862 [0.849, 0.875] at 7 s.
+
+We checked the estimate on 36 screenshots with at least 22 viewers. We drew four, eight, or nine viewers and compared their predicted ceiling with the measured CC against the remaining viewers. The measured CC is corrected for the noise of the remaining viewers.
+
+| Duration | Viewers | Predicted | Measured |
+| --- | --- | --- | --- |
+| 1 s | 4 | 0.637 | 0.627 |
+| 1 s | 8 | 0.744 | 0.743 |
+| 1 s | 9 | 0.761 | 0.763 |
+| 3 s | 4 | 0.760 | 0.751 |
+| 3 s | 8 | 0.847 | 0.844 |
+| 3 s | 9 | 0.862 | 0.853 |
+| 7 s | 4 | 0.782 | 0.765 |
+| 7 s | 8 | 0.858 | 0.849 |
+| 7 s | 9 | 0.871 | 0.860 |
 
 ## Reproduce the numbers
 
 ```
 uv run python scripts/compare_ueyes_maps.py
 uv run python scripts/evaluate.py
+uv run python scripts/check_noise_ceiling.py
 ```

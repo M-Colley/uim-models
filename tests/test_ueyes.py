@@ -1,10 +1,18 @@
 import numpy as np
 import pytest
-import torch
 from conftest import write_log
 from PIL import Image
 
-from uim_models.ueyes import BLUR, Gaze, UEyes, letterbox, load_image, make_split
+from uim_models.ueyes import (
+    BLUR,
+    Gaze,
+    UEyes,
+    agreement,
+    letterbox,
+    load_image,
+    make_split,
+    viewer_maps,
+)
 
 
 def test_letterbox():
@@ -31,11 +39,13 @@ def test_item(ueyes_root, tmp_path):
     for item in (data[0], data[1]):  # landscape and portrait
         mask = item["mask"][0]
         assert item["image"].shape == (3, 56, 56)
-        assert mask.sum() == 28 * 56
+        assert str(item["image"].dtype) == "torch.uint8"
+        assert mask.shape == (28, 28)
+        assert mask.sum() == 14 * 28
         assert item["heatmaps"].sum((1, 2)).tolist() == pytest.approx([1, 1, 1])
         assert not item["heatmaps"][:, ~mask].any()
         assert not item["fixations"][:, ~mask].any()
-        assert set(torch.unique(item["fixations"]).tolist()) == {0.0, 1.0}
+        assert item["fixations"].any()
 
 
 def one_viewer(root, *rows):
@@ -92,3 +102,19 @@ def test_transparent_pixels_become_white(ueyes_root):
     Image.fromarray(pixels).save(ueyes_root / "images" / "s0.png")
     rgb = np.asarray(load_image(ueyes_root, "s0"))
     assert (rgb[:, :40] == 255).all() and (rgb[:, 40:] == 0).all()
+
+
+def test_agreement_between_viewers(ueyes_root):
+    one_viewer(ueyes_root, (0.5, 1.0, 0.5, 0.5, 0, 0, 1))
+    write_log(ueyes_root, "KH002", [("s0.png", 0.5, 1.0, 0.5, 0.5, 0, 0, 1)])
+    write_log(ueyes_root, "KH003", [("s0.png", 0.5, 0.0, 0.2, 0.2, 0, 0, 1)])  # no viewing time
+    gaze = Gaze(ueyes_root)
+    maps = viewer_maps(gaze, "s0", 7)
+    assert maps.sum(axis=1).tolist() == pytest.approx([1, 1, 0])
+    assert agreement(maps[:2]) == pytest.approx(1)
+    assert np.isfinite(agreement(maps))
+    assert np.isnan(agreement(maps[:1]))
+    together = gaze.points("s0", 7)
+    height, width = gaze.grid("s0")
+    density = gaze.density("s0", together, (height // 2, width // 2)).ravel()
+    assert maps.sum(axis=0) / maps.sum() == pytest.approx(density, abs=1e-7)
