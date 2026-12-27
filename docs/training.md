@@ -34,6 +34,24 @@ One pilot run per model determined the number of epochs. Both runs used seed 0, 
 
 The combination with the highest mean validation CC is chosen. If the best learning rate is the smallest or largest value, the range is extended by one step in this direction until the best value lies inside it. CC is the criterion because the loss itself changes with the NSS weight.
 
+### Result
+
+This result was committed before the first test image was scored.
+
+| Model | Learning rate | NSS weight | Mean validation CC | CC with seeds 1, 2, and 3 | Chosen |
+| --- | --- | --- | --- | --- | --- |
+| UMSI | 0.0001 |  | 0.7557 | 0.7547, 0.7533, 0.7591 |  |
+| UMSI | 0.0003 |  | 0.7625 | 0.7607, 0.7624, 0.7644 | yes |
+| UMSI | 0.001 |  | 0.7622 | 0.7628, 0.7635, 0.7603 |  |
+| MD-SEM | 0.0001 | 1 | 0.7126 | 0.7153, 0.7116, 0.7110 |  |
+| MD-SEM | 0.0001 | 10 | 0.7036 | 0.7016, 0.7043, 0.7047 |  |
+| MD-SEM | 0.0003 | 1 | 0.7197 | 0.7188, 0.7195, 0.7207 | yes |
+| MD-SEM | 0.0003 | 10 | 0.7099 | 0.7063, 0.7103, 0.7131 |  |
+| MD-SEM | 0.001 | 1 | 0.7143 | 0.7141, 0.7128, 0.7158 |  |
+| MD-SEM | 0.001 | 10 | 0.7111 | 0.7093, 0.7125, 0.7114 |  |
+
+Both models reached the highest mean CC with a learning rate of 0.0003. This value lies inside the range, so the range was not extended. MD-SEM scored lower with an NSS weight of 10 than with a weight of 1 at every learning rate. The learning rates 0.0003 and 0.001 of UMSI differ by 0.0003 in CC, which is less than the variation between seeds. The runs with the chosen settings are the final models and are not trained again.
+
 ## Test
 
 The 108 test images are scored after all settings are chosen. The scores of an image are averaged over the seeds. Differences between two models are paired by image and get 95 % BCa bootstrap intervals over images. CC is the primary measure. We also report the Kullback-Leibler divergence (KLD), NSS, similarity (SIM), and two variants of the area under the curve (AUC): AUC-Judd and shuffled AUC.

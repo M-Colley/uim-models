@@ -46,6 +46,6 @@ uv run python scripts/evaluate.py \
     ours=runs/umsi_dinov2-lr0.0003-seed2/predictions/test
 ```
 
-`--search` trains every combination in the `[search]` table of the configuration with all seeds. A rerun skips finished runs and resumes an interrupted one. Two runs with the same seed on the same machine give identical weights. A resumed run differs slightly from an uninterrupted one. Training on UEyes needs about 9 GB of main memory and 3 GB of GPU memory.
+`--search` trains every combination in the `[search]` table of the configuration with all seeds. A rerun skips finished runs and resumes an interrupted one. Two runs with the same seed on the same machine give identical weights. A resumed run differs slightly from an uninterrupted one. Training on UEyes needs about 11 GB of main memory and 3 GB of GPU memory.
 
 `evaluate.py` averages the scores of folders with the same name, so the seeds of a model count as one model. It adds two baselines without image content: a centered Gaussian and the mean training map of the category. It also reports the noise ceiling, which is the expected CC of a perfect model. `--subset val` scores the validation images. `--reference` selects the model or baseline for the paired differences. The folder of another model holds `<duration>s/<id>.npy` maps that cover the screenshot at any resolution.
