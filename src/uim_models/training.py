@@ -41,7 +41,7 @@ DEFAULTS = {
     "size": SIZE,
     "batch_size": 8,
     "lr": 3e-4,
-    "epochs": 30,
+    "epochs": 10,
     "duration": 7,  # target of the importance model
     "nss_weight": 1.0,  # multi-duration model
     "search": {},  # settings to compare on the validation images, with their values
