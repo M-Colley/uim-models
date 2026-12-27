@@ -59,31 +59,44 @@ describe("mapping from code to position", () => {
 });
 
 describe("assignment", () => {
-  it("shows each image once per session and at every duration across three lists", () => {
-    const images = placeholders(2 * CONFIG.imagesPerSession);
-    const seen = new Map();
-    for (let list = 0; list < 6; list++) {
+  const { durations, rotation, imagesPerSession, parts } = CONFIG;
+  const count = (items, item) => items.filter((x) => x === item).length;
+
+  it("shows each image once per session and through the whole rotation across lists", () => {
+    const images = placeholders(2 * imagesPerSession);
+    const seen = new Map(images.map((image) => [image.id, []]));
+    for (let list = 0; list < 2 * rotation.length; list++) {
       const trials = sessionParts(images, list, `p${list}`).flat();
-      expect(new Set(trials.map((t) => t.image.id)).size).toBe(CONFIG.imagesPerSession);
-      for (const { image, duration } of trials) {
-        seen.set(image.id, (seen.get(image.id) ?? new Set()).add(duration));
-      }
+      expect(new Set(trials.map((t) => t.image.id)).size).toBe(imagesPerSession);
+      for (const { image, duration } of trials) seen.get(image.id).push(duration);
     }
-    expect(seen.size).toBe(images.length);
-    for (const durations of seen.values()) expect(durations.size).toBe(CONFIG.durations.length);
+    for (const shown of seen.values()) expect(shown.sort((x, y) => x - y)).toEqual(rotation);
   });
 
-  it("mixes the durations in balanced parts", () => {
-    const { durations, imagesPerSession, parts } = CONFIG;
+  it("gives each part the same mix of durations", () => {
     const session = sessionParts(placeholders(imagesPerSession), 0, "p");
     expect(session).toHaveLength(parts);
     for (const part of session) {
+      const shown = part.map((t) => t.duration);
       for (const duration of durations) {
-        const count = part.filter((t) => t.duration === duration).length;
-        expect(count).toBe(imagesPerSession / parts / durations.length);
+        const share = count(rotation, duration) / rotation.length;
+        expect(count(shown, duration)).toBe((share * imagesPerSession) / parts);
       }
-      const changes = part.filter((t, i) => i > 0 && t.duration !== part[i - 1].duration).length;
+      const changes = shown.filter((d, i) => i > 0 && d !== shown[i - 1]).length;
       expect(changes).toBeGreaterThan(durations.length);
+    }
+  });
+
+  it("balances the categories within each duration of a session", () => {
+    const images = placeholders(imagesPerSession);
+    const categories = [...new Set(images.map((image) => image.category))];
+    for (let list = 0; list < rotation.length; list++) {
+      const trials = sessionParts(images, list, "p").flat();
+      for (const duration of durations) {
+        const shown = trials.filter((t) => t.duration === duration).map((t) => t.image.category);
+        const counts = categories.map((category) => count(shown, category));
+        expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(2);
+      }
     }
   });
 });

@@ -8,7 +8,7 @@ import { loadImages } from "./stimuli.js";
 const query = new URLSearchParams(location.search);
 const pid = crypto.randomUUID().slice(0, 8);
 const images = await loadImages();
-const lists = CONFIG.durations.length * Math.floor(images.length / CONFIG.imagesPerSession);
+const lists = CONFIG.rotation.length * Math.floor(images.length / CONFIG.imagesPerSession);
 const list = Number(query.get("list") ?? crypto.getRandomValues(new Uint32Array(1))[0] % lists);
 const seed = query.get("seed") ?? pid;
 

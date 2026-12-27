@@ -1,159 +1,175 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["numpy>=2.0", "scipy>=1.14", "pillow>=11.0"]
+# dependencies = ["numpy>=2.0", "pandas>=2.2", "pillow>=11.0", "scipy>=1.14"]
 # ///
-"""Split-half reliability of blurred gaze maps against the number of points per image.
+"""Reliability of attention maps against the number of points, estimated from UEyes fixations.
 
-uv run --no-project sample_size.py                      # synthetic, preliminary
-uv run --no-project sample_size.py --ueyes PATH         # PATH/fixmaps_{1,3,7}s/
+uv run --no-project sample_size.py PATH   # PATH is the extracted `UEyes_dataset` directory
+
+A CodeCharts point shows where a participant looks when the image disappears. UEyes offers two
+substitutes: all fixations within the duration, and the fixations of its last second. The two
+halves of a split contain different viewers, as in the analysis of H1.
 """
 
 import argparse
 import math
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 from PIL import Image
 from scipy.ndimage import gaussian_filter
+from scipy.stats import norm
 
-WIDTH, HEIGHT = 1000, 700  # display window of the app
+WINDOW = np.array([1000, 700])  # display window of the app
+SCREEN = np.array([1920, 1200])  # screen of UEyes
+ONSET = 0.02  # seconds; earlier fixations started on the previous screenshot
 SIGMA = 50  # blur in display pixels (Fosco et al., 2020, Section 3)
-SCALE = 10  # maps are computed at 1/SCALE of the display resolution; SIGMA stays at 5 cells
-POINTS = [10, 20, 30, 40, 50, 60, 80, 100]
-# Split-half CC reported by Fosco et al. (Section 4.1) for 0.5, 3, and 5 s. The synthetic
-# model assigns them to 1, 3, and 7 s. ANCHOR_HALF is the middle of the 18 to 22 points per
-# group that their supplement reports.
-ANCHOR_R = {1: 0.76, 3: 0.68, 7: 0.67}
-ANCHOR_HALF = 20
+SCALE = 10  # maps are computed at 1/SCALE of the display resolution
+DURATIONS = [1, 3, 7]  # seconds
+FIXATIONS = {"all": 7, "last second": 1}  # seconds before the end of the duration
+MEASURED = 20  # points; most images have enough fixations
+POINTS = [22, 30, 44, 66, 100]
+CRITERION = 0.80  # H1
+SPLITS = 20
 
-# Trials and planned values used to derive the number of participants (protocol.md).
-IMAGES, DURATIONS, PER_SESSION = 900, 3, 90
-VALID_POINTS, EXCLUSION = 44, 0.20
+IMAGES = 900  # protocol.md
 
 
-def blurred(points):
-    """Blurred map from (n, 2) display coordinates."""
-    grid = np.zeros((HEIGHT // SCALE, WIDTH // SCALE))
-    ix = np.clip((points[:, 0] // SCALE).astype(int), 0, grid.shape[1] - 1)
-    iy = np.clip((points[:, 1] // SCALE).astype(int), 0, grid.shape[0] - 1)
-    np.add.at(grid, (iy, ix), 1)
-    return gaussian_filter(grid, SIGMA / SCALE, mode="constant")
+def read_images(root, count):
+    """Per image: shape of its map, and position on the map, onset, and viewer of fixations."""
+    columns = ["MEDIA_NAME", "FPOGX", "FPOGY", "FPOGS"]
+    logs = pd.concat(
+        pd.read_csv(path, usecols=columns).assign(viewer=path.name.split("_")[1])
+        for path in sorted((root / "eyetracker_logs").glob("*_fixations.csv"))
+    )
+    logs = logs[logs["FPOGS"] >= ONSET]
+    names = pd.Series(sorted(logs["MEDIA_NAME"].unique())).sample(count, random_state=0)
+    images = []
+    for name, rows in logs[logs["MEDIA_NAME"].isin(set(names))].groupby("MEDIA_NAME"):
+        with Image.open(root / "images" / name) as image:
+            size = np.array(image.size)
+        shape = size * (WINDOW / size).min() / SCALE
+        from_center = (rows[["FPOGX", "FPOGY"]].to_numpy() - 0.5) * SCREEN / (SCREEN / size).min()
+        points = (from_center / size + 0.5) * shape
+        inside = ((points >= 0) & (points < shape)).all(axis=1)
+        viewers = np.unique(rows["viewer"], return_inverse=True)[1]
+        shape = np.ceil(shape).astype(int)
+        images.append((shape, points[inside], rows["FPOGS"].to_numpy()[inside], viewers[inside]))
+    return images
 
 
-def half_r(sample, n, rng, splits):
-    """Mean Pearson CC between the maps of two disjoint groups of n // 2 points."""
-    half, out = n // 2, []
-    for _ in range(splits):
-        points = sample(2 * half, rng)
-        a, b = blurred(points[:half]), blurred(points[half:])
-        out.append(np.corrcoef(a.ravel(), b.ravel())[0, 1])
-    return float(np.mean(out))
+def blurred(points, shape):
+    grid = np.zeros(shape)
+    np.add.at(grid, tuple(points.astype(int).T), 1)
+    return gaussian_filter(grid, SIGMA / SCALE, mode="constant").ravel()
 
 
-def spearman_brown(r):
-    return 2 * r / (1 + r)
+def split_viewers(viewers, rng):
+    """True for the fixations of a random half of the viewers."""
+    order = rng.permutation(viewers.max() + 1)
+    return np.isin(viewers, order[: len(order) // 2])
 
 
-def mixture(rng, noise):
-    """A synthetic image: Gaussian clusters plus a uniform share `noise`."""
-    k = rng.integers(3, 9)
-    centres = rng.uniform([100, 80], [WIDTH - 100, HEIGHT - 80], size=(k, 2))
-    weights = rng.dirichlet(np.ones(k) * 2)
-
-    def sample(n, rng):
-        which = rng.choice(k, size=n, p=weights)
-        points = centres[which] + rng.normal(0, 40, size=(n, 2))
-        uniform = rng.random(n) < noise
-        points[uniform] = rng.uniform(0, [WIDTH, HEIGHT], size=(int(uniform.sum()), 2))
-        return points
-
-    return sample
-
-
-def synthetic_images(noise, count, seed=1):
-    rng = np.random.default_rng(seed)
-    return [mixture(rng, noise) for _ in range(count)]
+def split_half(image, duration, seconds, n):
+    """Mean correlation between two maps with n / 2 points from different viewers, or None."""
+    shape, points, onsets, viewers = image
+    keep, rng = (onsets < duration) & (onsets >= duration - seconds), np.random.default_rng(0)
+    points, viewers = points[keep], viewers[keep]
+    if len(points) < n:
+        return None
+    values = []
+    for _ in range(SPLITS):
+        first = split_viewers(viewers, rng)
+        pools = np.flatnonzero(first), np.flatnonzero(~first)
+        if min(map(len, pools)) >= n // 2:
+            maps = [blurred(points[rng.choice(p, n // 2, replace=False)], shape) for p in pools]
+            values.append(np.corrcoef(*maps)[0, 1])
+    return np.mean(values) if values else None
 
 
-def calibrate(target):
-    """Uniform share at which the half-split CC at ANCHOR_HALF points equals `target`."""
-    lo, hi = 0.0, 1.0
-    for _ in range(10):
-        mid = (lo + hi) / 2
-        rng = np.random.default_rng(2)
-        images = synthetic_images(mid, 40)
-        r = np.mean([half_r(s, 2 * ANCHOR_HALF, rng, 5) for s in images])
-        lo, hi = (mid, hi) if r > target else (lo, mid)
-    return (lo + hi) / 2
-
-
-class Pool:
-    """Draws fixation points without replacement from one image."""
-
-    def __init__(self, points):
-        self.points, self.size = points, len(points)
-
-    def __call__(self, n, rng):
-        return self.points[rng.choice(self.size, size=n, replace=False)]
-
-
-def ueyes_images(folder, count, rng):
-    """One sampler per UEyes fixation map."""
-    paths = sorted(folder.glob("*.[jp]*g"))  # PNG and JPEG
-    if not paths:
-        raise SystemExit(f"No images in {folder}")
-    for i in rng.permutation(len(paths))[:count]:
-        fix = np.asarray(Image.open(paths[i]).convert("L"))
-        y, x = np.nonzero(fix > 127)  # JPEG compression adds faint pixels
-        if not len(x):
+def duration_effect(image, half=MEASURED // 2):
+    """Per pair of durations: correlation within minus correlation between durations, or None."""
+    shape, points, onsets, viewers = image
+    rng, values = np.random.default_rng(0), []
+    for _ in range(SPLITS):
+        first = split_viewers(viewers, rng)
+        pools = [
+            np.flatnonzero((onsets < d) & (first == s)) for s in (True, False) for d in DURATIONS
+        ]
+        if min(map(len, pools)) < half:
             continue
-        fit = min(WIDTH / fix.shape[1], HEIGHT / fix.shape[0])
-        yield Pool(np.stack([x, y], axis=1) * fit)
+        maps = [blurred(points[rng.choice(p, half, replace=False)], shape) for p in pools]
+        r = np.corrcoef(maps)[: len(DURATIONS), len(DURATIONS) :]
+        values.append([(r[a, a] + r[b, b] - r[a, b] - r[b, a]) / 2 for a, b in PAIRS])
+    return np.mean(values, axis=0) if values else None
 
 
-def curve(images, rng, splits):
-    """Per n: (mean half CC, mean corrected reliability, number of images used)."""
-    rows = {}
-    for n in POINTS:
-        usable = [s for s in images if getattr(s, "size", math.inf) >= n]
-        if usable:
-            r = [half_r(s, n, rng, splits) for s in usable]
-            rows[n] = (np.mean(r), np.mean([spearman_brown(v) for v in r]), len(usable))
-    return rows
+PAIRS = [(0, 1), (1, 2), (0, 2)]  # indices into DURATIONS
 
 
-def participants(images, valid_points, exclusion=EXCLUSION, per_session=PER_SESSION):
-    collected = math.ceil(valid_points / (1 - exclusion))
-    return collected, math.ceil(images * DURATIONS * collected / per_session)
+def spearman_brown(r, factor):
+    return factor * r / (1 + (factor - 1) * r)
+
+
+def reliability(r, measured, n):
+    """Mean reliability with n points, from the split-half values of maps with `measured` points."""
+    return spearman_brown(np.clip(r, 0, None), 2 * n / measured).mean()
+
+
+def row(*cells):
+    print("| " + " | ".join(str(c) for c in cells) + " |")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--ueyes", type=Path, help="folder with fixmaps_{1,3,7}s/")
-    parser.add_argument("--images", type=int, default=60, help="images per duration")
-    parser.add_argument("--splits", type=int, default=10)
+    parser.add_argument("ueyes", type=Path)
+    parser.add_argument("--images", type=int, default=400)
     args = parser.parse_args()
-    rng = np.random.default_rng(0)
+    images = read_images(args.ueyes, args.images)
 
-    source = "UEyes fixation maps" if args.ueyes else "PRELIMINARY: synthetic mixtures"
-    print(f"Source: {source}\n")
-    print("| duration | points | half-split CC | corrected reliability | images |")
-    print("| --- | --- | --- | --- | --- |")
-    for duration, target in ANCHOR_R.items():
-        if args.ueyes:
-            folder = args.ueyes / f"fixmaps_{duration}s"
-            images = list(ueyes_images(folder, args.images, rng))
-        else:
-            images = synthetic_images(calibrate(target), args.images)
-        for n, (r, sb, used) in curve(images, rng, args.splits).items():
-            print(f"| {duration} s | {n} | {r:.2f} | {sb:.2f} | {used} |")
+    with ProcessPoolExecutor() as pool:
 
-    print("\n| images | valid points | collected points | participants |")
-    print("| --- | --- | --- | --- |")
-    for images in (300, IMAGES):
-        for valid in (30, VALID_POINTS, 60):
-            collected, people = participants(images, valid)
-            print(f"| {images} | {valid} | {collected} | {people} |")
+        def over_images(function):
+            results = pool.map(function, images, chunksize=20)
+            return np.array([value for value in results if value is not None])
+
+        row("Duration", "Fixations", *POINTS, f"Points for {CRITERION:.2f}", "Images")
+        row(*["---"] * (len(POINTS) + 4))
+        for duration in DURATIONS:
+            for label, seconds in FIXATIONS.items():
+                r = over_images(partial(split_half, duration=duration, seconds=seconds, n=MEASURED))
+                values = [f"{reliability(r, MEASURED, n):.2f}" for n in POINTS]
+                needed = next(n for n in range(2, 1000) if reliability(r, MEASURED, n) >= CRITERION)
+                row(f"{duration} s", label, *values, needed, len(r))
+
+        print("\nCheck of the extrapolation: 7 s, all fixations, same images\n")
+        row("Points", "Extrapolated", "Measured", "Images")
+        row(*["---"] * 4)
+        for n in POINTS[1:]:
+            pairs = [partial(split_half, duration=7, seconds=7, n=k) for k in (MEASURED, n)]
+            pairs = [list(pool.map(function, images, chunksize=20)) for function in pairs]
+            r = np.array([pair for pair in zip(*pairs, strict=True) if None not in pair]).T
+            row(
+                n,
+                f"{reliability(r[0], MEASURED, n):.3f}",
+                f"{reliability(r[1], n, n):.3f}",
+                r.shape[1],
+            )
+
+        effects = over_images(duration_effect)
+
+    z = norm.ppf(1 - 0.05 / len(PAIRS) / 2) + norm.ppf(0.9)
+    print()
+    row("Pair", "Mean difference", "SD", f"Detectable with {IMAGES} images", "Images")
+    row(*["---"] * 5)
+    for (a, b), values in zip(PAIRS, effects.T, strict=True):
+        sd = values.std(ddof=1)
+        found = z * sd / math.sqrt(IMAGES)
+        pair = f"{DURATIONS[a]} s and {DURATIONS[b]} s"
+        row(pair, f"{values.mean():.3f}", f"{sd:.3f}", f"{found:.3f}", len(values))
 
 
 if __name__ == "__main__":

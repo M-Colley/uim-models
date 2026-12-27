@@ -8,7 +8,7 @@ The study collects population-level attention maps for user interfaces after 1 s
 
 - H1 (reliability). The corrected split-half correlation of the maps is at least 0.80 at each duration, averaged over images.
 - H2 (duration). For the same image, maps of two participant groups at the same duration correlate more strongly than maps of two groups at different durations.
-- H3 (validity, only with the validation arm in Section 9). CodeCharts maps of user interfaces correlate more strongly with eye-tracking maps than a center-bias baseline does.
+- H3 (validity, only with the validation arm in Section 9). CodeCharts maps of user interfaces correlate more strongly with eye-tracking maps than the mean eye-tracking map of the same category does.
 
 ## 2. Method
 
@@ -22,7 +22,7 @@ The match has two limits. First, a CodeCharts trial yields one point per partici
 
 ## 4. Design
 
-The design is within-subjects for duration and between-subjects for each image and duration pair. Each participant sees 90 images, 30 at each duration, and sees each image once. The durations are mixed at random, with 10 images per duration in each of the three parts of the session. Participants therefore cannot predict when an image ends. In blocks of equal duration, the expected end could change the viewing strategy, and H2 would confound strategy with viewing time. UEyes participants also had no cue at 1 s or 3 s, because every image stayed for 7 s (Jiang et al., 2023, Section 3.4). Lists counterbalance images over durations: set `list // 3` selects 90 images and `list % 3` rotates the durations. With 900 images there are 10 sets and 30 lists. The order of trials is random per participant. Participants are assigned to lists in equal numbers.
+The design is within-subjects for duration and between-subjects for each image and duration pair. Each participant sees 90 images, each image once: 15 at 1 s, 30 at 3 s, and 45 at 7 s. The maps are less reliable at longer durations, so these get more points (Section 6). The durations are mixed at random, with 5, 10, and 15 images in each of the three parts of the session. Participants therefore cannot predict when an image ends. In blocks of equal duration, the expected end could change the viewing strategy, and H2 would confound strategy with viewing time. UEyes participants also had no cue at 1 s or 3 s, because every image stayed for 7 s (Jiang et al., 2023, Section 3.4). Lists counterbalance images over durations: set `list // 6` selects 90 images, and `list % 6` shifts the rotation of 1, 3, 3, 7, 7, and 7 s. Over the six lists of a set, each image is shown in one list at 1 s, in two lists at 3 s, and in three lists at 7 s. Each list shows all four categories at every duration. With 900 images there are 10 sets and 60 lists. The order of trials is random per participant. Participants are assigned to lists in equal numbers.
 
 ## 5. Stimuli
 
@@ -30,11 +30,11 @@ The target is 900 static images: 225 webpages, 225 desktop interfaces, 225 mobil
 
 ## 6. Participants and sample size
 
-Participants are adults (18 or older) with normal or corrected-to-normal vision who use a desktop or laptop computer. They are recruited through [RECRUITMENT PLATFORM] and paid [PAYMENT]. Each person takes part once. The target is 44 valid gaze points per image and duration, the value that Fosco et al. (2020) obtained (Section 3). With an expected exclusion rate of 20 %, 55 points are collected, which needs 1,650 sessions (`sample_size.md`). The number is updated after the pilot and before the preregistration is submitted.
+Participants are adults (18 or older) with normal or corrected-to-normal vision who use a desktop or laptop computer. They are recruited through [RECRUITMENT PLATFORM] and paid [PAYMENT]. Each person takes part once. The target is 22, 44, and 66 valid gaze points per image at 1 s, 3 s, and 7 s. UEyes fixations predict a reliability of 0.81 at 1 s, 0.80 to 0.85 at 3 s, and 0.69 to 0.83 at 7 s (`sample_size.md`). H1 can therefore fail at 7 s. With an expected exclusion rate of 20 %, 28 sessions per list are collected, 1,680 in total. The pilot estimates the reliability at 7 s. The number of points or images is updated after the pilot and before the preregistration is submitted.
 
-H2 is tested over 900 images. A mean difference of 0.018 in CC is detectable at a two-sided alpha of .0167 (three pairs) and a power of .90. This value assumes a standard deviation of 0.15 for the difference per image (normal approximation). The pilot replaces this assumption.
+H2 is tested over 900 images. A mean difference of 0.011 in CC is detectable at a two-sided alpha of .0167 (three pairs) and a power of .90 (normal approximation). This value uses the largest standard deviation of the difference per image in UEyes, 0.093 for maps with 10 points per half. The mean differences in UEyes are 0.048 to 0.141 (`sample_size.md`).
 
-Stopping rule: data collection ends when each list has 55 submitted sessions. No hypothesis is tested before that.
+Stopping rule: data collection ends when each list has 28 submitted sessions. No hypothesis is tested before that.
 
 ## 7. Procedure
 
@@ -46,7 +46,7 @@ Stopping rule: data collection ends when each list has 55 submitted sessions. No
 6. Demographics: age band, gender, design experience.
 7. Debriefing with the participant code.
 
-The session takes about 18 minutes (estimate; the pilot measures it).
+The session takes about 20 minutes (estimate; the pilot measures it).
 
 ## 8. Trial and attention checks
 
@@ -67,7 +67,7 @@ Validation images show one simple face on a plain background at a random positio
 
 ## 9. Validation arm (decision of the maintainer)
 
-No source used here validates CodeCharts against eye tracking on user interfaces. A separate list shows 40 UEyes images, 10 per category, at the three durations. These images are third-party screenshots. Their gaze points serve research only, stay outside the released training set, and require the download of UEyes. The arm needs about 40 x 3 x 55 / 90 = 74 additional sessions.
+No source used here validates CodeCharts against eye tracking on user interfaces. A separate list shows 40 UEyes images, 10 per category, at the three durations. These images are third-party screenshots. Their gaze points serve research only and stay outside the released training set. The eye-tracking maps are computed from the fixation positions in the logs. The arm needs about 40 x (28 + 56 + 84) / 90 = 75 additional sessions.
 
 ## 10. Pilot
 
@@ -95,7 +95,7 @@ Maps: one point per participant and image at the code center in image coordinate
 
 - H1: per image and duration, 10 random splits of participants into halves, Pearson correlation of the two maps, Spearman-Brown correction, mean over splits. Report the mean over images with a 95 % BCa bootstrap interval over images, per duration and category. H1 is supported at a duration if the lower bound is at least 0.80.
 - H2: per image and duration pair, split-half correlation within each duration minus correlation between durations, with equal group sizes. Report the mean difference with a 95 % BCa bootstrap interval. H2 is supported for a pair if the interval lies above 0. Three pairs are tested with intervals at 98.33 %.
-- H3: CC, SIM, NSS, and KLD of CodeCharts maps against UEyes maps, compared with a center-bias baseline and with the UEyes inter-observer value. Report paired differences with 95 % BCa intervals.
+- H3: CC, SIM, NSS, and KLD of CodeCharts maps against UEyes maps, compared with the mean UEyes map of the category, computed without the 40 images, and with the UEyes inter-observer value. The mean map is a stricter baseline than a centered Gaussian. On the UEyes test images, it reaches a CC of 0.42 to 0.45, and the Gaussian reaches 0.08 to 0.20. Report paired differences with 95 % BCa intervals.
 
 The same participants see all images of one set, so the errors of these images can correlate. A sensitivity analysis for H1 to H3 therefore resamples participants within lists and then images within sets. If it changes a decision, the paper reports the hypothesis as unsupported.
 

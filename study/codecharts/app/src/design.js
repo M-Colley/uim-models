@@ -14,29 +14,31 @@ export function shuffle(items, rng) {
 /**
  * Trials of one session as `parts` lists of {image, duration}.
  *
- * List `list` takes one set of `imagesPerSession` images and one rotation of durations.
- * Over lists 0 .. 3 * sets - 1, every image occurs once at every duration. Each part has
- * the same number of images per duration in random order, so participants cannot predict
- * when an image ends. The participant seed only changes the order.
+ * List `list` takes one set of `imagesPerSession` images and one shift of the rotation.
+ * Over `rotation.length` lists, every image takes every place in the rotation once. Each
+ * part has the same mix of durations in random order, so participants cannot predict when
+ * an image ends. The participant seed only changes the order.
  */
 export function sessionParts(images, list, seed) {
-  const { durations, imagesPerSession, parts } = CONFIG;
-  const k = durations.length;
+  const { rotation, imagesPerSession, parts } = CONFIG;
+  const k = rotation.length;
   const sets = Math.floor(images.length / imagesPerSession);
   if (sets < 1) throw new Error(`Need at least ${imagesPerSession} images.`);
   const set = Math.floor(list / k) % sets;
   const chosen = images.slice(set * imagesPerSession, (set + 1) * imagesPerSession);
   const rng = seedrandom(seed);
   const size = imagesPerSession / k / parts;
-  const byDuration = durations.map((duration, d) =>
+  // Images of one category take successive places, so each duration shows all categories.
+  const sorted = [...chosen].sort((a, b) => a.category.localeCompare(b.category));
+  const byPlace = rotation.map((duration, d) =>
     shuffle(
-      chosen.filter((_, i) => (i + list) % k === d),
+      sorted.filter((_, i) => (i + list) % k === d),
       rng,
     ).map((image) => ({ image, duration })),
   );
   return Array.from({ length: parts }, (_, p) =>
     shuffle(
-      byDuration.flatMap((trials) => trials.slice(p * size, (p + 1) * size)),
+      byPlace.flatMap((trials) => trials.slice(p * size, (p + 1) * size)),
       rng,
     ),
   );

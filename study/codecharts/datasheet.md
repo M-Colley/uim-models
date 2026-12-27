@@ -12,7 +12,7 @@ Questions from Gebru et al., Datasheets for datasets, Communications of the ACM 
 ## Composition
 
 - Instances: gaze points reported for an image at one duration; images of webpages, desktop interfaces, mobile interfaces, and posters; maps per image and duration.
-- Number: planned 900 images, 3 durations, about 44 valid points per pair, about 119,000 valid points.
+- Number: planned 900 images, about 22, 44, and 66 valid points per image at 1 s, 3 s, and 7 s, about 119,000 valid points.
 - Sample: images are a purposive selection of openly licensed material. They do not represent all interfaces. Templates and open source software are overrepresented.
 - Data per instance: image identifier, duration, code chart, response, gaze coordinates, timings. Raw images with license and attribution.
 - Label: the gaze point.
