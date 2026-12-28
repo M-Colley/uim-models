@@ -41,6 +41,13 @@ def test_offsets_from_the_content(shifted_gaze):
     assert offsets.to_numpy() == pytest.approx(np.array(list(TRUE.values())), abs=8)
 
 
+def test_offsets_by_the_start_of_the_fixation(shifted_gaze):
+    scores = shift_scores(shifted_gaze, shifted_gaze.names).loc[["KH002"]]
+    windows = best_shift(scores, "window")
+    assert list(windows.index) == [0, 1, 2]
+    assert windows.to_numpy() == pytest.approx(np.array([TRUE["KH002"]] * 3), abs=16)
+
+
 def test_offsets_to_the_other_viewers(shifted_gaze):
     offsets = best_shift(shift_scores(shifted_gaze, shifted_gaze.names, other_viewers))
     differences = offsets.loc["KH002"] - offsets.loc["KH003"]

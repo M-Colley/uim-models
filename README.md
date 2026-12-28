@@ -57,4 +57,4 @@ uv run --no-sync python scripts/compare.py results/scores.csv --reference catego
 
 `scores/ueyes_test.csv` contains the scores of every test image for the new models, m9, m30, and the baselines. Its image names and categories come from UEyes. `compare.py` needs only this file, so the statistics can be checked without the dataset and without a GPU. `scripts/write_tables.py` writes the result tables of `docs/` and `model_cards/` from the same file. A test fails if a table and the scores differ.
 
-`scripts/predict_uim.py` writes the maps of m9 and m30 for the comparison with the original models. `uv sync --extra cu132 --group dev --group uim` installs UIM 3.3.0, which downloads their weights (244 MB) on the first use.
+`scripts/predict_uim.py` writes the maps of m9 and m30 for the comparison with the original models. `scripts/adapt_maps.py` adapts these maps to UEyes with a blur, a power function, and the mean map of the category. `uv sync --extra cu132 --group dev --group uim` installs UIM 3.3.0, which downloads their weights (244 MB) on the first use.

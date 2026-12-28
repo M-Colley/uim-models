@@ -1,5 +1,6 @@
 import json
 import runpy
+from itertools import product
 from pathlib import Path
 
 import numpy as np
@@ -11,7 +12,7 @@ from torch.utils.data import default_collate
 from uim_models.losses import cc
 from uim_models.summary import MEASURES, summarize
 from uim_models.training import Module, fit, load_config, load_items, load_run
-from uim_models.ueyes import make_split
+from uim_models.ueyes import DURATIONS, Gaze, make_split, read_split
 
 ROOT = Path(__file__).parents[1]
 
@@ -134,6 +135,28 @@ def test_train_resume_predict_evaluate(small, ueyes_root, tmp_path, monkeypatch,
     printed = capsys.readouterr().out
     assert "## Scores" in printed
     assert "## Differences to center_bias" in printed
+
+
+def test_adaptation_recovers_the_gaze_maps(small, tmp_path, capsys):
+    gaze, folder = Gaze(Path(small["data"]), Path(small["offsets"])), tmp_path / "maps"
+    for subset, duration in product(("val", "test"), DURATIONS):
+        out = folder / subset / f"{duration}s"
+        out.mkdir(parents=True)
+        for name in read_split(Path(small["split"]), subset)["id"]:
+            density = gaze.density(name, gaze.points(name, duration), gaze.grid(name))
+            np.save(out / f"{name}.npy", (density / density.max()) ** 2)
+    capsys.readouterr()
+    paths = [f"--{key}={small[key]}" for key in ("data", "split", "offsets")]
+    script("adapt_maps")([str(folder), *paths])
+    rows = [line.strip("| ").split(" | ") for line in capsys.readouterr().out.splitlines()[2:]]
+    assert [row[:2] for row in rows] == [["maps", f"{duration} s"] for duration in DURATIONS]
+    assert [row[4] for row in rows] == ["0.5"] * 3  # undoes the square
+    before, after = zip(*((float(row[-2]), float(row[-1])) for row in rows), strict=True)
+    assert min(after) > 0.98, rows  # The search uses a coarse grid.
+    assert max(before) < 0.95, rows
+    adapted = np.load(tmp_path / "maps_adapted" / "test" / "7s" / "s0.npy")
+    assert adapted.shape == gaze.grid("s0")
+    assert adapted.max() == 1
 
 
 def test_baselines_on_the_published_maps(ueyes_root, tmp_path):

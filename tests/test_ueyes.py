@@ -1,3 +1,5 @@
+from itertools import combinations
+
 import numpy as np
 import pytest
 from conftest import write_log
@@ -134,3 +136,23 @@ def test_agreement_between_viewers(ueyes_root):
     height, width = gaze.grid("s0")
     density = gaze.density("s0", together, (height // 2, width // 2)).ravel()
     assert maps.sum(axis=0) / maps.sum() == pytest.approx(density, abs=1e-7)
+
+
+@pytest.mark.parametrize("viewers", [4, 5, 8, 13])
+def test_agreement_covers_all_halves(viewers):
+    rng = np.random.default_rng(0)
+    maps = rng.random((viewers, 40)) + rng.random(40)
+    maps[0] = 0  # a viewer without a fixation
+    values = [
+        np.corrcoef(maps[list(half)].sum(axis=0), np.delete(maps, half, axis=0).sum(axis=0))[0, 1]
+        for half in combinations(range(viewers), viewers // 2)
+    ]
+    # 13 viewers have 1,716 halves, so `agreement` draws a random sample of them.
+    tolerance = 1e-9 if viewers < 13 else 0.01
+    assert agreement(maps) == pytest.approx(np.mean(values), abs=tolerance)
+
+
+def test_agreement_skips_empty_halves():
+    maps = np.zeros((4, 10))
+    maps[0, :5], maps[1, 3:8] = 1, 1
+    assert agreement(maps) == pytest.approx(np.corrcoef(maps[0], maps[1])[0, 1])

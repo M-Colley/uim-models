@@ -30,24 +30,26 @@ The differences between viewers point to the calibration of the eye tracker as t
 
 We correct the offset with one constant shift per viewer, which is stored in `offsets/ueyes.csv`. [Vadillo et al. (2015)](https://doi.org/10.3758/s13428-014-0544-1) also correct eye tracking data afterwards: they fit a linear transformation that moves the fixations to the closest stimuli. A constant shift cannot add information about a single screenshot to the maps. After the correction, the edges show no remaining vertical offset in the lower 80 % of the screenshots. In the upper 20 %, the fixations are still 24 to 32 pixels too high. The blur of the maps has a standard deviation of 40 pixels.
 
+Fixations that start in the first second are still 16 pixels too high, and later fixations show no remaining offset. The maps for 1 s are therefore slightly too high. On the validation images, they fit m9 best after its map moves up by 32 pixels (24 to 40), and the 3 s map of m30 after 24 pixels (16 to 24). Viewers may also look at the top of a screenshot first, which these two maps do not predict.
+
 ## Agreement between viewers
 
-The fixation positions and the correction of the offset both increase the agreement between viewers. We split the viewers of a screenshot into random halves and correlated the maps of both halves (10 splits each). The table shows means with 95 % bootstrap intervals over 250 of the 291 validation and test images. The other 41 images had fewer than six viewers. None of these images contributed to the estimate of the offsets. Each row changes one more thing than the row above. The last row also contains the fixations that started on the previous screenshot, and it assigns fixations to the durations by their end.
+The fixation positions and the correction of the offset both increase the agreement between viewers. We split the viewers of a screenshot into two halves and correlated the maps of both halves. The agreement is the mean over all possible splits, or over 1,000 random splits for more than 12 viewers. The table shows means with 95 % bootstrap intervals over 250 of the 291 validation and test images. The other 41 images had fewer than six viewers. None of these images contributed to the estimate of the offsets. Each row changes one more thing than the row above. The last row also contains the fixations that started on the previous screenshot, and it assigns fixations to the durations by their end.
 
 | Duration | Maps | Points on a published disc | CC with the published heatmap | Agreement between viewers (CC) | Difference to the row above |
 | --- | --- | --- | --- | --- | --- |
-| 1 s | this repository | 1.5 % | 0.512 | 0.457 [0.433, 0.481] |  |
-| 1 s | without the correction of the offset | 1.3 % | 0.558 | 0.423 [0.398, 0.448] | -0.034 [-0.044, -0.025] |
-| 1 s | also with the gaze sample as position | 70.9 % | 0.847 | 0.379 [0.357, 0.401] | -0.044 [-0.061, -0.029] |
-| 1 s | published | 100.0 % | 0.999 | 0.309 [0.289, 0.330] | -0.070 [-0.083, -0.057] |
-| 3 s | this repository | 2.7 % | 0.679 | 0.639 [0.620, 0.657] |  |
-| 3 s | without the correction of the offset | 3.0 % | 0.755 | 0.610 [0.590, 0.630] | -0.028 [-0.038, -0.021] |
-| 3 s | also with the gaze sample as position | 88.3 % | 0.974 | 0.519 [0.498, 0.538] | -0.092 [-0.102, -0.082] |
-| 3 s | published | 100.0 % | 0.999 | 0.509 [0.489, 0.530] | -0.010 [-0.013, -0.005] |
-| 7 s | this repository | 4.5 % | 0.731 | 0.672 [0.654, 0.688] |  |
-| 7 s | without the correction of the offset | 5.2 % | 0.818 | 0.655 [0.637, 0.673] | -0.016 [-0.021, -0.011] |
-| 7 s | also with the gaze sample as position | 100.0 % | 0.996 | 0.569 [0.550, 0.588] | -0.086 [-0.093, -0.079] |
-| 7 s | published | 100.0 % | 0.999 | 0.572 [0.552, 0.590] | 0.002 [0.001, 0.004] |
+| 1 s | this repository | 1.5 % | 0.512 | 0.461 [0.437, 0.484] |  |
+| 1 s | without the correction of the offset | 1.3 % | 0.558 | 0.428 [0.404, 0.453] | -0.033 [-0.043, -0.025] |
+| 1 s | also with the gaze sample as position | 70.9 % | 0.847 | 0.378 [0.357, 0.400] | -0.050 [-0.066, -0.034] |
+| 1 s | published | 100.0 % | 0.999 | 0.309 [0.290, 0.329] | -0.069 [-0.082, -0.057] |
+| 3 s | this repository | 2.7 % | 0.679 | 0.638 [0.618, 0.656] |  |
+| 3 s | without the correction of the offset | 3.0 % | 0.755 | 0.610 [0.590, 0.630] | -0.028 [-0.036, -0.022] |
+| 3 s | also with the gaze sample as position | 88.3 % | 0.974 | 0.516 [0.496, 0.535] | -0.094 [-0.103, -0.085] |
+| 3 s | published | 100.0 % | 0.999 | 0.507 [0.487, 0.527] | -0.009 [-0.012, -0.005] |
+| 7 s | this repository | 4.5 % | 0.731 | 0.671 [0.653, 0.688] |  |
+| 7 s | without the correction of the offset | 5.2 % | 0.818 | 0.654 [0.637, 0.671] | -0.017 [-0.021, -0.012] |
+| 7 s | also with the gaze sample as position | 100.0 % | 0.996 | 0.567 [0.548, 0.586] | -0.087 [-0.094, -0.080] |
+| 7 s | published | 100.0 % | 0.999 | 0.570 [0.550, 0.588] | 0.002 [0.001, 0.003] |
 
 ## Fixations that started on the previous screenshot
 
@@ -68,7 +70,7 @@ The logs start each screenshot with the fixation that was active when it appeare
 
 The official split has 1,872 training and 108 test images. `splits/ueyes.csv` keeps all test images. UEyes contains posters in up to eight background colors, and the official split separates such copies: 46 training posters and 1 desktop screenshot are near-copies of test images. `splits/ueyes.csv` marks them as `dropped`. About 10 % of the other training images form the validation set, with all copies of an image on the same side.
 
-Near-copies are screenshots whose edge maps correlate at 0.75 or higher. Edge maps ignore the background color. We checked random pairs around this threshold by eye. UEyes does not record the source websites, so two different pages of one website can still be on both sides.
+Near-copies are screenshots whose edge maps correlate at 0.75 or higher. Edge maps ignore the background color. We checked random pairs around this threshold by eye. UEyes does not record the source of a screenshot. Different pages of one website, or different screens of one app or game, can therefore still be on both sides.
 
 ## Baselines
 
@@ -87,21 +89,21 @@ Both baselines ignore the content of the screenshot. The table shows means over 
 
 ## Largest possible CC
 
-The test images come from blocks 53, 54, and 55, which nine, four, and eight viewers saw. Their maps therefore contain noise, and even a model that predicts the map of infinitely many viewers cannot reach a CC of 1. The noise ceiling estimates the CC of such a model. `scripts/evaluate.py` correlates the maps of two random halves of the viewers of each image. `scripts/compare.py` averages this agreement over images and applies the Spearman-Brown formula. On the test images, the noise ceiling is 0.750 [0.724, 0.774] at 1 s, 0.843 [0.825, 0.858] at 3 s, and 0.864 [0.851, 0.877] at 7 s.
+The test images come from blocks 53, 54, and 55, which up to nine, four, and eight viewers saw. Their maps therefore contain noise, and even a model that predicts the map of infinitely many viewers cannot reach a CC of 1. The noise ceiling estimates the CC of such a model. `scripts/evaluate.py` correlates the maps of two halves of the viewers of each image, as described in [Agreement between viewers](#agreement-between-viewers). `scripts/compare.py` averages this agreement over images and applies the Spearman-Brown formula. On the test images, the noise ceiling is 0.756 [0.730, 0.778] at 1 s, 0.843 [0.826, 0.859] at 3 s, and 0.865 [0.851, 0.877] at 7 s.
 
-We checked the estimate on 36 screenshots with at least 22 viewers. We drew four, eight, or nine viewers and compared their predicted ceiling with the measured CC against the remaining viewers. The measured CC is corrected for the noise of the remaining viewers.
+We checked the estimate on 36 screenshots with at least 22 viewers. We drew four, eight, or nine viewers and compared their predicted ceiling with the measured CC against the remaining viewers. The measured CC is corrected for the noise of the remaining viewers. The predicted ceiling is 0.005 to 0.018 higher than the measured CC in all nine rows. The noise ceiling of the test images is therefore probably slightly too high as well.
 
 | Duration | Viewers | Predicted | Measured |
 | --- | --- | --- | --- |
-| 1 s | 4 | 0.650 | 0.637 |
-| 1 s | 8 | 0.754 | 0.751 |
-| 1 s | 9 | 0.771 | 0.770 |
+| 1 s | 4 | 0.652 | 0.637 |
+| 1 s | 8 | 0.756 | 0.750 |
+| 1 s | 9 | 0.775 | 0.770 |
 | 3 s | 4 | 0.774 | 0.761 |
-| 3 s | 8 | 0.858 | 0.851 |
-| 3 s | 9 | 0.871 | 0.861 |
-| 7 s | 4 | 0.791 | 0.774 |
-| 7 s | 8 | 0.867 | 0.856 |
-| 7 s | 9 | 0.879 | 0.869 |
+| 3 s | 8 | 0.859 | 0.849 |
+| 3 s | 9 | 0.873 | 0.861 |
+| 7 s | 4 | 0.792 | 0.774 |
+| 7 s | 8 | 0.868 | 0.856 |
+| 7 s | 9 | 0.880 | 0.870 |
 
 ## Reproduce the numbers
 
@@ -110,6 +112,7 @@ uv run --no-sync python scripts/estimate_offsets.py
 uv run --no-sync python scripts/predict_uim.py --subset val
 uv run --no-sync python scripts/check_offsets.py m9=runs/uim/m9/val
 uv run --no-sync python scripts/check_offsets.py m30=runs/uim/m30_3s/val --duration 3
+uv run --no-sync python scripts/check_offsets.py m9=runs/uim/m9/val m30=runs/uim/m30_3s/val --duration 1
 uv run --no-sync python scripts/compare_ueyes_maps.py
 uv run --no-sync python scripts/evaluate.py
 uv run --no-sync python scripts/compare.py results/scores.csv

@@ -57,31 +57,34 @@ def shift_scores(
     """
     Sum of the field at the fixations on the screenshots `names` after each shift.
 
-    Rows are a `viewer` and a `band` of the vertical position. Columns are the shifts `dy, dx`.
+    Rows are a `viewer`, a `band` of the vertical position, and a `window` of the start time.
+    `DURATIONS` limits the windows. Columns are the shifts `dy, dx`.
     """
 
-    def score(name: str) -> dict[tuple[str, int], np.ndarray]:
+    def score(name: str) -> dict[tuple[str, int, int], np.ndarray]:
         points, shown, result = gaze.points(name, max(DURATIONS)), shown_size(gaze.root, name), {}
         for viewer, field in fields(gaze, name).items():
             own = points[points["viewer"] == viewer]
             values, bands = shifted_values(field, own, shown), np.digitize(own["y"], BANDS)
-            for band in np.unique(bands):
-                result[viewer, int(band)] = values[bands == band].sum(axis=0)
+            windows = np.digitize(own["onset"], DURATIONS)
+            for band, window in set(zip(bands.tolist(), windows.tolist(), strict=True)):
+                chosen = (bands == band) & (windows == window)
+                result[viewer, band, window] = values[chosen].sum(axis=0)
         return result
 
-    total: dict[tuple[str, int], np.ndarray] = {}
+    total: dict[tuple[str, int, int], np.ndarray] = {}
     with ThreadPoolExecutor(8) as pool:
         for part in pool.map(score, names):
             for key, values in part.items():
                 total[key] = total.get(key, 0) + values
     return pd.DataFrame(
         np.stack(list(total.values())),
-        pd.MultiIndex.from_tuples(list(total), names=["viewer", "band"]),
+        pd.MultiIndex.from_tuples(list(total), names=["viewer", "band", "window"]),
         pd.MultiIndex.from_product([SHIFTS, SHIFTS], names=["dy", "dx"]),
     )
 
 
 def best_shift(scores: pd.DataFrame, level: str = "viewer") -> pd.DataFrame:
-    """Shift `dx, dy` in screen pixels with the highest score of each viewer or band."""
+    """Shift `dx, dy` in screen pixels with the highest score of each viewer, band, or window."""
     best = scores.groupby(level=level).sum().idxmax(axis=1)
     return pd.DataFrame(best.to_list(), best.index, columns=["dy", "dx"])[["dx", "dy"]]

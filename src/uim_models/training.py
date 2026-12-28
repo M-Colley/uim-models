@@ -193,7 +193,8 @@ def load_run(run_dir: Path) -> Module:
     """The model of the best checkpoint in evaluation mode."""
     config = json.loads((Path(run_dir) / "config.json").read_text(encoding="utf-8"))
     module = Module(config)
-    state = torch.load(Path(run_dir) / "checkpoints" / "best.ckpt", weights_only=True)
+    path = Path(run_dir) / "checkpoints" / "best.ckpt"
+    state = torch.load(path, map_location="cpu", weights_only=True)
     missing, unexpected = module.load_state_dict(state["state_dict"], strict=False)
     trained = module.state_dict().keys()
     if unexpected or trained & set(missing):

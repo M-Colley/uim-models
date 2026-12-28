@@ -13,7 +13,7 @@ import pandas as pd
 
 from uim_models.data import data_dir
 from uim_models.offsets import BANDS, best_shift, other_viewers, shift_scores
-from uim_models.ueyes import ONSET, SCREEN, Gaze, read_logs, read_split, shown_size
+from uim_models.ueyes import DURATIONS, ONSET, SCREEN, Gaze, read_logs, read_split, shown_size
 
 
 def outside(logs: pd.DataFrame, root: Path, offsets: pd.DataFrame) -> pd.DataFrame:
@@ -49,10 +49,15 @@ def main(argv: list[str] | None = None) -> None:
     print(outside(logs, args.data, offsets).to_string(float_format="{:.2%}".format), "\n")
     corrected = shift_scores(Gaze(args.data, args.out, logs=logs), names)
     rest = {"recorded": scores, "corrected": corrected}
-    bands = pd.DataFrame({key: best_shift(part, "band")["dy"] for key, part in rest.items()})
-    limits = [f"{low:.0%} to {high:.0%}" for low, high in pairwise((0, *BANDS, 1))]
-    print("Vertical offset by position on the screenshot")
-    print(bands.rename(dict(enumerate(limits))).to_string())
+    bands = [f"{low:.0%} to {high:.0%}" for low, high in pairwise((0, *BANDS, 1))]
+    windows = [f"{low} to {high} s" for low, high in pairwise((0, *DURATIONS))]
+    for level, title, limits in (
+        ("band", "position on the screenshot", bands),
+        ("window", "start of the fixation", windows),
+    ):
+        table = pd.DataFrame({key: best_shift(part, level)["dy"] for key, part in rest.items()})
+        print(f"Vertical offset by {title}")
+        print(table.rename(dict(enumerate(limits))).to_string(), "\n")
 
 
 if __name__ == "__main__":

@@ -4,8 +4,10 @@ UEyes (Zenodo 10.5281/zenodo.8010312): gaze data, split, letterbox, and PyTorch 
 `root` is the extracted `UEyes_dataset` directory.
 """
 
+import math
 from concurrent.futures import ThreadPoolExecutor
 from functools import cache
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
@@ -128,7 +130,8 @@ class Gaze:
         """
         Fixations of the first `duration` seconds on the screenshot.
 
-        `x` and `y` are fractions of its width and height. `weight` is the viewing time.
+        `x` and `y` are fractions of its width and height, `onset` is the start in seconds,
+        and `weight` is the viewing time.
         """
         rows, (height, width) = self._rows[name], shown_size(self.root, name)
         x = 0.5 + (rows["x"] - 0.5) * SCREEN[0] / width
@@ -139,7 +142,7 @@ class Gaze:
         else:
             time, weight = rows["onset"] < duration, end.clip(upper=duration) - rows["onset"]
         keep = time & x.between(0, 1, inclusive="left") & y.between(0, 1, inclusive="left")
-        points = pd.DataFrame({"x": x, "y": y, "weight": weight, "viewer": rows["viewer"]})[keep]
+        points = rows[["viewer", "onset"]].assign(x=x, y=y, weight=weight)[keep]
         if points.empty:
             raise ValueError(f"{name}: no fixation within {duration} s")
         return points
@@ -197,15 +200,29 @@ def viewer_maps(gaze: Gaze, name: str, duration: int) -> np.ndarray:
     return maps
 
 
-def agreement(maps: np.ndarray, splits: int = 10) -> float:
-    """Mean CC between the maps of two random halves of the viewers."""
-    rng, half, values = np.random.default_rng(0), len(maps) // 2, []
-    for _ in range(splits):
-        order = rng.permutation(len(maps))
-        halves = maps[order[:half]].sum(axis=0), maps[order[half:]].sum(axis=0)
-        if all(part.any() for part in halves):
-            values.append(np.corrcoef(halves)[0, 1])
-    return float(np.mean(values)) if values else np.nan
+def agreement(maps: np.ndarray, splits: int = 1000) -> float:
+    """
+    Mean CC between the maps of two halves of the viewers.
+
+    It covers every way to halve them, or `splits` random ones if there are more.
+    """
+    viewers, half = len(maps), len(maps) // 2
+    if math.comb(viewers, half) <= splits:
+        halves = [np.isin(range(viewers), part) for part in combinations(range(viewers), half)]
+    else:
+        rng = np.random.default_rng(0)
+        halves = [rng.permutation(viewers) < half for _ in range(splits)]
+    first = np.array(halves, dtype=float)
+    centered = maps - maps.mean(axis=1, keepdims=True)
+    products = centered @ centered.T  # The CC between sums of maps follows from these.
+
+    def product(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+        return np.einsum("si,ij,sj->s", a, products, b)
+
+    scale = product(first, first) * product(1 - first, 1 - first)
+    valid = scale > 0  # A half without fixations has no map.
+    values = product(first, 1 - first)[valid] / np.sqrt(scale[valid])
+    return float(values.mean()) if valid.any() else np.nan
 
 
 def edge_strength(image: Image.Image) -> np.ndarray:
