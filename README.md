@@ -46,10 +46,13 @@ uv run --no-sync python scripts/predict.py runs/umsi_dinov2-lr0.0003-seed1 runs/
 uv run --no-sync python scripts/evaluate.py \
     ours=runs/umsi_dinov2-lr0.0003-seed1/predictions/test \
     ours=runs/umsi_dinov2-lr0.0003-seed2/predictions/test
+uv run --no-sync python scripts/compare.py results/scores.csv --reference category_mean
 ```
 
 `--search` trains every combination in the `[search]` table of the configuration with all seeds. A rerun skips finished runs and resumes an interrupted one. Two runs with the same seed on the same machine give identical weights. A resumed run differs slightly from an uninterrupted one. Training on UEyes needs about 11 GB of main memory and 3 GB of GPU memory.
 
-`evaluate.py` averages the scores of folders with the same name, so the seeds of a model count as one model. It adds two baselines without image content: a centered Gaussian and the mean training map of the category. It also reports the noise ceiling, which is the expected CC of a perfect model. `--subset val` scores the validation images. `--reference` selects the model or baseline for the paired differences. The folder of another model holds `<duration>s/<id>.npy` maps that cover the screenshot at any resolution.
+`evaluate.py` scores every image and writes one row per model, seed, duration, and image. Folders with the same name are seeds of one model. The file also contains two baselines without image content: a centered Gaussian and the mean training map of the category. `--subset val` scores the validation images. The folder of another model holds `<duration>s/<id>.npy` maps that cover the screenshot at any resolution.
+
+`compare.py` averages the scores over seeds and images. It prints means, 95 % intervals, and the paired differences to each model or baseline after `--reference`. It also prints the noise ceiling, which is the expected CC of a perfect model.
 
 `scripts/predict_uim.py` writes the maps of m9 and m30 for the comparison with the original models. `uv sync --extra cu132 --group dev --group uim` installs UIM 3.3.0, which downloads their weights (244 MB) on the first use.

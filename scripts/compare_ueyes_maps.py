@@ -15,7 +15,7 @@ from PIL import Image
 from pysaliency.metrics import CC
 
 from uim_models.data import data_dir
-from uim_models.evaluate import bootstrap
+from uim_models.summary import bootstrap
 from uim_models.ueyes import (
     DURATIONS,
     ONSET,

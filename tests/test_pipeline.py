@@ -8,8 +8,8 @@ import pytest
 import torch
 from torch.utils.data import default_collate
 
-from uim_models.evaluate import MEASURES
 from uim_models.losses import cc
+from uim_models.summary import MEASURES, summarize
 from uim_models.training import Module, fit, load_config, load_items, load_run
 from uim_models.ueyes import make_split
 
@@ -70,7 +70,7 @@ def test_training_stops_if_the_loss_is_not_finite(small, tmp_path):
     assert not (tmp_path / "run" / "done.json").exists()
 
 
-def test_train_resume_predict_evaluate(small, ueyes_root, tmp_path, monkeypatch):
+def test_train_resume_predict_evaluate(small, ueyes_root, tmp_path, monkeypatch, capsys):
     split, offsets = small["split"], small["offsets"]
     config = load_config(ROOT / "configs" / "mdsem_dinov2.toml") | small
     run = tmp_path / "run"
@@ -108,7 +108,7 @@ def test_train_resume_predict_evaluate(small, ueyes_root, tmp_path, monkeypatch)
     assert prediction.shape == (14, 28)
     assert prediction.max() == 1
 
-    out = tmp_path / "results"
+    out = tmp_path / "results" / "scores.csv"
     script("evaluate")(
         [
             f"ours={predictions}",
@@ -117,30 +117,30 @@ def test_train_resume_predict_evaluate(small, ueyes_root, tmp_path, monkeypatch)
             f"--data={ueyes_root}",
             f"--split={split}",
             f"--offsets={offsets}",
-            "--reference=ours",
             f"--out={out}",
-            "--resamples=500",
         ]
     )
-    table = pd.read_csv(out / "results.csv")
-    assert set(table["model"]) == {"ours", "copy", "center_bias", "category_mean", "noise_ceiling"}
-    assert set(table["measure"]) == set(MEASURES)
-    assert set(table["category"]) == {"all", "web", "desktop", "mobile", "poster"}
-    assert set(table["duration"]) == {1, 3, 7}
-    assert (table.loc[table["model"] == "copy", "diff"].dropna().abs() < 1e-6).all()
-    assert (table.loc[table["model"] == "ours", "seeds"] == 2).all()
-    assert (table.loc[table["model"] == "ours", "seed_sd"].dropna() == 0).all()
-    row = table.query("model == 'center_bias' and category == 'all' and measure == 'CC'")
-    assert (row["low"] < row["mean"]).all() and (row["mean"] < row["high"]).all()
-    assert row["diff_low"].notna().all()
-    assert "## Differences to ours" in (out / "results.md").read_text(encoding="utf-8")
+    scores = pd.read_csv(out)
+    assert set(scores["category"]) == {"web", "desktop", "mobile", "poster"}
+    assert set(scores["duration"]) == {1, 3, 7}
+    seeds = {"ours": 2, "copy": 1, "center_bias": 1, "category_mean": 1, "viewer_halves": 1}
+    assert scores.groupby("model")["seed"].nunique().to_dict() == seeds
+    table = summarize(scores, ["ours"], 500)
+    copy = table.query("model == 'copy' and reference == 'ours'")
+    assert set(copy["measure"]) == set(MEASURES)
+    assert (copy["mean"].abs() < 1e-6).all()
+    assert (table.query("model == 'ours'")["seed_sd"].dropna() == 0).all()
+    script("compare")([str(out), "--reference", "ours", "center_bias", "--resamples=500"])
+    printed = capsys.readouterr().out
+    assert "## Scores" in printed
+    assert "## Differences to center_bias" in printed
 
 
 def test_baselines_on_the_published_maps(ueyes_root, tmp_path):
-    split, out = tmp_path / "split.csv", tmp_path / "results"
+    split, out = tmp_path / "split.csv", tmp_path / "scores.csv"
     make_split(ueyes_root, split)
     arguments = [f"--data={ueyes_root}", f"--split={split}", f"--out={out}"]
-    script("evaluate")([*arguments, "--maps=published", "--resamples=500", "--subset=val"])
-    table = pd.read_csv(out / "results.csv")
-    assert set(table["model"]) == {"center_bias", "category_mean", "noise_ceiling"}
+    script("evaluate")([*arguments, "--maps=published", "--subset=val"])
+    table = pd.read_csv(out)
+    assert set(table["model"]) == {"center_bias", "category_mean", "viewer_halves"}
     assert set(table["duration"]) == {1, 3, 7}

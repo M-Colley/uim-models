@@ -70,4 +70,5 @@ uv run --no-sync python scripts/evaluate.py \
     umsi_dinov2=runs/umsi_dinov2-lr0.0003-seed1/predictions/test \
     umsi_dinov2=runs/umsi_dinov2-lr0.0003-seed2/predictions/test \
     umsi_dinov2=runs/umsi_dinov2-lr0.0003-seed3/predictions/test
+uv run --no-sync python scripts/compare.py results/scores.csv
 ```

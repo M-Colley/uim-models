@@ -85,7 +85,7 @@ Both baselines ignore the content of the screenshot. The table shows means over 
 
 ## Largest possible CC
 
-The test images come from blocks 53, 54, and 55, which nine, four, and eight viewers saw. Their maps therefore contain noise, and even a model that predicts the map of infinitely many viewers cannot reach a CC of 1. `scripts/evaluate.py` estimates the CC of such a model as the noise ceiling. It correlates the maps of two random halves of the viewers, averages this agreement over images, and applies the Spearman-Brown formula. On the test images, the noise ceiling is 0.750 [0.724, 0.774] at 1 s, 0.843 [0.825, 0.858] at 3 s, and 0.864 [0.851, 0.877] at 7 s.
+The test images come from blocks 53, 54, and 55, which nine, four, and eight viewers saw. Their maps therefore contain noise, and even a model that predicts the map of infinitely many viewers cannot reach a CC of 1. The noise ceiling estimates the CC of such a model. `scripts/evaluate.py` correlates the maps of two random halves of the viewers of each image. `scripts/compare.py` averages this agreement over images and applies the Spearman-Brown formula. On the test images, the noise ceiling is 0.750 [0.724, 0.774] at 1 s, 0.843 [0.825, 0.858] at 3 s, and 0.864 [0.851, 0.877] at 7 s.
 
 We checked the estimate on 36 screenshots with at least 22 viewers. We drew four, eight, or nine viewers and compared their predicted ceiling with the measured CC against the remaining viewers. The measured CC is corrected for the noise of the remaining viewers.
 
@@ -110,5 +110,6 @@ uv run --no-sync python scripts/check_offsets.py m9=runs/uim/m9/val
 uv run --no-sync python scripts/check_offsets.py m30=runs/uim/m30_3s/val --duration 3
 uv run --no-sync python scripts/compare_ueyes_maps.py
 uv run --no-sync python scripts/evaluate.py
+uv run --no-sync python scripts/compare.py results/scores.csv
 uv run --no-sync python scripts/check_noise_ceiling.py
 ```

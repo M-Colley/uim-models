@@ -88,4 +88,5 @@ uv run --no-sync python scripts/evaluate.py \
     mdsem_dinov2=runs/mdsem_dinov2-lr0.0003-nss_weight1-seed1/predictions/test \
     mdsem_dinov2=runs/mdsem_dinov2-lr0.0003-nss_weight1-seed2/predictions/test \
     mdsem_dinov2=runs/mdsem_dinov2-lr0.0003-nss_weight1-seed3/predictions/test
+uv run --no-sync python scripts/compare.py results/scores.csv
 ```

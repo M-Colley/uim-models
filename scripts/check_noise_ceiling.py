@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 
 from uim_models.data import data_dir
-from uim_models.evaluate import Interval, noise_ceiling
+from uim_models.summary import Interval, noise_ceiling
 from uim_models.ueyes import DURATIONS, Gaze, agreement, viewer_maps
 
 SIZES = (4, 8, 9)
