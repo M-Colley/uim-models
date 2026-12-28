@@ -7,12 +7,24 @@ import random
 import subprocess
 import sys
 from datetime import UTC, datetime
+from functools import cache
 from importlib import metadata
 from pathlib import Path
 
 import numpy as np
 
-_PACKAGES = ("numpy", "scipy", "pysaliency", "safetensors", "pillow", "torch")
+_PACKAGES = (
+    "lightning",
+    "numpy",
+    "pillow",
+    "pysaliency",
+    "safetensors",
+    "scikit-learn",
+    "scipy",
+    "timm",
+    "torch",
+    "torchvision",
+)
 
 
 def seed_everything(seed: int) -> None:
@@ -48,13 +60,17 @@ def _version(package: str) -> str | None:
         return None
 
 
+@cache
 def environment() -> dict[str, object]:
-    """Versions, hardware, and the git commit, for the run directory."""
+    """
+    Versions, hardware, and the git commit at the first call.
+
+    One process trains for hours, and the repository may change in the meantime.
+    """
     import torch
 
     status = _git("status", "--porcelain")
     return {
-        "time_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "python": sys.version,
         "platform": platform.platform(),
         "git_commit": _git("rev-parse", "HEAD"),
@@ -68,4 +84,5 @@ def environment() -> dict[str, object]:
 
 def write_environment(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(environment(), indent=2) + "\n", encoding="utf-8")
+    record = {"time_utc": datetime.now(UTC).isoformat(timespec="seconds")} | environment()
+    path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")

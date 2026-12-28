@@ -3,13 +3,13 @@
 import argparse
 from pathlib import Path
 
-from uim_models.data import fetch, load_manifest
+from uim_models.data import data_dir, fetch, load_manifest
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
-    parser.add_argument("root", type=Path)
+    parser.add_argument("root", type=Path, nargs="?", default=data_dir())
     parser.add_argument("--only", nargs="*", help="dataset names; default: all approved")
     args = parser.parse_args()
     for dataset in load_manifest(args.manifest):

@@ -1,0 +1,14 @@
+model = "importance"
+encoder = "resnet50"
+seeds = [1, 2, 3]
+# `data` is relative to the data directory, `split` and `offsets` to the repository.
+data = "ueyes/UEyes_dataset"
+split = "splits/ueyes.csv"
+offsets = "offsets/ueyes.csv"
+duration = 7
+# Best value of the search, see docs/training.md.
+lr = 3e-4
+
+# `scripts/train.py --search` compares these values on the validation images.
+[search]
+lr = [1e-4, 3e-4, 1e-3]

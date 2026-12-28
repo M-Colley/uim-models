@@ -1,20 +1,17 @@
 """
-Saliency evaluation with pysaliency and bootstrap intervals over images.
+Saliency evaluation with pysaliency.
 
 Measures follow the MIT/Tuebingen saliency benchmark as implemented in
 pysaliency: CC, KLD, NSS, SIM, AUC-Judd, and shuffled AUC.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
 
 import numpy as np
 import pysaliency
+from PIL import Image
 from pysaliency import metrics
 from pysaliency.saliency_map_models import RandomNoiseSaliencyMapModel
-from scipy import stats
-
-MEASURES = ("CC", "KLD", "NSS", "SIM", "AUC_Judd", "sAUC")
 
 
 class _IdentityModel(pysaliency.SaliencyMapModel):
@@ -27,11 +24,10 @@ class _IdentityModel(pysaliency.SaliencyMapModel):
         return np.asarray(stimulus, dtype=float)
 
 
-@dataclass(frozen=True)
-class Interval:
-    mean: float
-    low: float
-    high: float
+def resize(array: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
+    """The map on a grid of `shape`."""
+    image = Image.fromarray(np.asarray(array, dtype=np.float32))
+    return np.asarray(image.resize(shape[::-1], Image.Resampling.BILINEAR))
 
 
 def per_image_scores(
@@ -62,7 +58,7 @@ def per_image_scores(
         scores["KLD"].append(metrics.MIT_KLDiv(pred, dens))
         scores["NSS"].append(float(np.mean(metrics.NSS(pred, x, y))))
         scores["SIM"].append(metrics.SIM(pred, dens))
-    stimuli = pysaliency.Stimuli([np.asarray(p, dtype=float) for p in predictions])
+    stimuli = pysaliency.Stimuli([np.asarray(p) for p in predictions])
     fixations = pysaliency.Fixations.create_without_history(
         np.concatenate(xs).astype(float), np.concatenate(ys).astype(float), np.concatenate(ns)
     )
@@ -80,19 +76,3 @@ def center_bias(shape: tuple[int, int], width: float = 0.5) -> np.ndarray:
     """Gaussian center-bias baseline of pysaliency."""
     model = pysaliency.GaussianSaliencyMapModel(width=width)
     return np.asarray(model.saliency_map(np.zeros((*shape, 3), dtype=np.uint8)), dtype=float)
-
-
-def bootstrap(scores: np.ndarray, seed: int = 0, n_resamples: int = 10_000) -> Interval:
-    """Mean and 95 % BCa bootstrap interval over images."""
-    values = np.asarray(scores, dtype=float)
-    values = values[np.isfinite(values)]
-    result = stats.bootstrap(
-        (values,),
-        np.mean,
-        confidence_level=0.95,
-        n_resamples=n_resamples,
-        method="BCa",
-        rng=np.random.default_rng(seed),
-    )
-    ci = result.confidence_interval
-    return Interval(float(values.mean()), float(ci.low), float(ci.high))

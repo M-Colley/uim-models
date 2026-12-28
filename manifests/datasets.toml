@@ -13,3 +13,26 @@
 # sha256 = "<64 hex characters>"
 # size = 123456
 # extract = "zip"  # "zip", "tar", or omit
+
+# Screenshots, fixation maps, heatmaps, and eye tracker logs for 1 s, 3 s, and 7 s.
+# These 14,416 members take 1.2 GB of the 12.9 GB archive. The pattern `*.[jp]*g` matches
+# PNG and JPEG files. The annotations are CC BY 4.0.
+# Third parties hold the rights in the screenshots, so models are for research only.
+[[dataset]]
+name = "ueyes"
+license = "CC-BY-4.0"
+license_url = "https://doi.org/10.5281/zenodo.8010312"
+approved = true  # by the maintainer on 2026-12-27
+
+[[dataset.file]]
+url = "https://zenodo.org/records/8010312/files/UEyes_dataset.zip"
+size = 12912746325
+sha256 = "6051c58824af715f5d96b75e04b3fd2e94b32caf5e64436be5ecf54374ca59c5"  # of the members
+members = [
+  "UEyes_dataset/README.md",
+  "UEyes_dataset/image_types.csv",
+  "UEyes_dataset/images/*.[jp]*g",
+  "UEyes_dataset/saliency_maps/fixmaps_*.[jp]*g",
+  "UEyes_dataset/saliency_maps/heatmaps_*.[jp]*g",
+  "UEyes_dataset/eyetracker_logs/*.csv",
+]

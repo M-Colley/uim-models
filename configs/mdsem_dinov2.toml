@@ -1,0 +1,15 @@
+model = "multi_duration"
+encoder = "dinov2"
+seeds = [1, 2, 3]
+# `data` is relative to the data directory, `split` and `offsets` to the repository.
+data = "ueyes/UEyes_dataset"
+split = "splits/ueyes.csv"
+offsets = "offsets/ueyes.csv"
+# Best values of the search, see docs/training.md.
+lr = 3e-4
+nss_weight = 1.0
+
+# `scripts/train.py --search` compares these values on the validation images.
+[search]
+lr = [1e-4, 3e-4, 1e-3]
+nss_weight = [1.0, 10.0]
