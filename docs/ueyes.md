@@ -78,7 +78,7 @@ We checked the estimate on 36 screenshots with at least 22 viewers. We drew four
 ## Reproduce the numbers
 
 ```
-uv run python scripts/compare_ueyes_maps.py
-uv run python scripts/evaluate.py
-uv run python scripts/check_noise_ceiling.py
+uv run --no-sync python scripts/compare_ueyes_maps.py
+uv run --no-sync python scripts/evaluate.py
+uv run --no-sync python scripts/check_noise_ceiling.py
 ```

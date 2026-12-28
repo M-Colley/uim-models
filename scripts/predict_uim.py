@@ -1,12 +1,12 @@
 """
-Write the maps of m9 and m30 of UIM to `<out>/<metric>/<duration>s/<id>.npy`.
+Write the maps of m9 and m30 of UIM to `<out>/<map>/<subset>/<duration>s/<id>.npy`.
 
-Both are baselines for research. UIM downloads their weights from the AIM repository.
-m9 predicts one map, which is written for each duration. m30 predicts maps for 0.5 s, 3 s,
-and 5 s, and only the 3 s map has a counterpart in UEyes. Run it with UIM 3.3.0:
+Both are baselines for research. UIM downloads their weights from the AIM repository on
+the first use. m9 predicts one map. m30 predicts three maps, which cover 0 to 0.5 s, 0.5 to
+3 s, and 3 to 5 s according to its paper (Wang et al., 2023, arXiv 2112.02340). Each map is
+written for all durations of UEyes, so `evaluate.py` can score every combination.
 
-uv run --with "user-interface-metrics @ git+https://github.com/M-Colley/user-interface-metrics@v3.3.0"
-    --with pyfive python scripts/predict_uim.py
+The group `uim` installs both metrics: uv sync --extra cu132 --group dev --group uim
 """
 
 import argparse
@@ -23,15 +23,14 @@ from uim_models.data import data_dir
 from uim_models.ueyes import DURATIONS, SIZE, load_image, read_split
 
 
-def umsi(image: Image.Image) -> np.ndarray:
-    prediction = predict_umsi(M9._preprocess_images([image]))
-    return M9._postprocess_predictions([image], [prediction])[0]
-
-
-def mdeam(image: Image.Image) -> np.ndarray:
+def predict(image: Image.Image) -> dict[str, np.ndarray]:
+    """The maps of both metrics at the size of the screenshot."""
+    umsi = M9._postprocess_predictions([image], [predict_umsi(M9._preprocess_images([image]))])
     box = letterbox(*image.size)
-    prediction = predict_mdeam(model_input(image, box))
-    return map_to_screenshot(prediction[0, 1, :, :, 0], box, *image.size)  # 0.5 s, 3 s, 5 s
+    mdeam = predict_mdeam(model_input(image, box))[0, ..., 0]
+    names = ("m30_0.5s", "m30_3s", "m30_5s")
+    maps = [map_to_screenshot(saliency, box, *image.size) for saliency in mdeam]
+    return {"m9": umsi[0], **dict(zip(names, maps, strict=True))}
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -42,15 +41,15 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--out", type=Path, default=Path("runs/uim"))
     args = parser.parse_args(argv)
     names = read_split(args.split, args.subset)["id"]
-    for metric, predict, durations in (("m9", umsi, DURATIONS), ("m30", mdeam, (3,))):
-        for name in names:
-            array = Image.fromarray(predict(load_image(args.data, name)).astype(np.float32))
+    for name in names:
+        for metric, saliency in predict(load_image(args.data, name)).items():
+            array = Image.fromarray(saliency.astype(np.float32))
             array.thumbnail((SIZE, SIZE), Image.Resampling.BILINEAR)
-            for duration in durations:
+            for duration in DURATIONS:
                 folder = args.out / metric / args.subset / f"{duration}s"
                 folder.mkdir(parents=True, exist_ok=True)
                 np.save(folder / f"{name}.npy", np.asarray(array))
-        print(f"{metric}: {len(names)} images")
+    print(f"{args.out}: {len(names)} images")
 
 
 if __name__ == "__main__":

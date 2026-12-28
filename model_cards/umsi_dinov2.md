@@ -60,13 +60,13 @@ The next table shows the CC in each category.
 
 ```
 uv sync --extra cu132 --group dev
-uv run python scripts/download.py manifests/datasets.toml
-uv run python scripts/train.py --config configs/umsi_dinov2.toml
-uv run python scripts/predict.py \
+uv run --no-sync python scripts/download.py manifests/datasets.toml
+uv run --no-sync python scripts/train.py --config configs/umsi_dinov2.toml
+uv run --no-sync python scripts/predict.py \
     runs/umsi_dinov2-lr0.0003-seed1 \
     runs/umsi_dinov2-lr0.0003-seed2 \
     runs/umsi_dinov2-lr0.0003-seed3
-uv run python scripts/evaluate.py \
+uv run --no-sync python scripts/evaluate.py \
     umsi_dinov2=runs/umsi_dinov2-lr0.0003-seed1/predictions/test \
     umsi_dinov2=runs/umsi_dinov2-lr0.0003-seed2/predictions/test \
     umsi_dinov2=runs/umsi_dinov2-lr0.0003-seed3/predictions/test

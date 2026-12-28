@@ -19,10 +19,12 @@ uv sync --extra cu132 --group dev   # training machine with CUDA 13.2
 uv sync --extra cpu --group dev     # CI and CPU-only evaluation
 ```
 
+`uv run --no-sync` keeps this environment. A plain `uv run` replaces PyTorch with the build from PyPI.
+
 ## Download data
 
 ```
-uv run python scripts/download.py manifests/datasets.toml
+uv run --no-sync python scripts/download.py manifests/datasets.toml
 ```
 
 The files go to `data/`. Set the environment variable `UIM_MODELS_DATA` to use another directory. All scripts read it.
@@ -38,10 +40,10 @@ The script skips files that are present with the right checksum, so it resumes a
 `splits/ueyes.csv` assigns each UEyes image to training, validation, or test. Its image names, categories, and blocks come from UEyes (Jiang et al., CHI 2023, CC BY 4.0). The gaze maps are computed from the eye tracker logs, because the published maps show the gaze at the end of each fixation. `docs/ueyes.md` explains the maps, the split, and the baselines. `docs/training.md` contains the protocol and the results. `model_cards/` describes each trained model.
 
 ```
-uv run python scripts/train.py --config configs/umsi_dinov2.toml --search   # compare settings
-uv run python scripts/train.py --config configs/umsi_dinov2.toml            # chosen settings
-uv run python scripts/predict.py runs/umsi_dinov2-lr0.0003-seed1 runs/umsi_dinov2-lr0.0003-seed2
-uv run python scripts/evaluate.py \
+uv run --no-sync python scripts/train.py --config configs/umsi_dinov2.toml --search   # compare settings
+uv run --no-sync python scripts/train.py --config configs/umsi_dinov2.toml            # chosen settings
+uv run --no-sync python scripts/predict.py runs/umsi_dinov2-lr0.0003-seed1 runs/umsi_dinov2-lr0.0003-seed2
+uv run --no-sync python scripts/evaluate.py \
     ours=runs/umsi_dinov2-lr0.0003-seed1/predictions/test \
     ours=runs/umsi_dinov2-lr0.0003-seed2/predictions/test
 ```
@@ -49,3 +51,5 @@ uv run python scripts/evaluate.py \
 `--search` trains every combination in the `[search]` table of the configuration with all seeds. A rerun skips finished runs and resumes an interrupted one. Two runs with the same seed on the same machine give identical weights. A resumed run differs slightly from an uninterrupted one. Training on UEyes needs about 11 GB of main memory and 3 GB of GPU memory.
 
 `evaluate.py` averages the scores of folders with the same name, so the seeds of a model count as one model. It adds two baselines without image content: a centered Gaussian and the mean training map of the category. It also reports the noise ceiling, which is the expected CC of a perfect model. `--subset val` scores the validation images. `--reference` selects the model or baseline for the paired differences. The folder of another model holds `<duration>s/<id>.npy` maps that cover the screenshot at any resolution.
+
+`scripts/predict_uim.py` writes the maps of m9 and m30 for the comparison with the original models. `uv sync --extra cu132 --group dev --group uim` installs UIM 3.3.0, which downloads their weights (244 MB) on the first use.

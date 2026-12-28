@@ -29,6 +29,8 @@ cu132 = ["torch>=2.8", "torchvision>=0.23"]
 
 [dependency-groups]
 dev = ["pytest>=8.3", "ruff>=0.12", "ty>=0.0.1a20"]
+# m9 and m30 of UIM for `scripts/predict_uim.py`; pyfive reads their weights.
+uim = ["pyfive>=1.3", "user-interface-metrics"]
 
 [tool.uv]
 conflicts = [[{ extra = "cpu" }, { extra = "cu132" }]]
@@ -37,6 +39,7 @@ conflicts = [[{ extra = "cpu" }, { extra = "cu132" }]]
 # PyPI has pysaliency 0.2.22 (June 2024), which calls np.trapz, removed in NumPy 2.4.
 # The pinned upstream commit uses np.trapezoid.
 pysaliency = { git = "https://github.com/matthias-k/pysaliency", rev = "472822656a660b7f64934caddd47a6920dadacd3" }
+user-interface-metrics = { git = "https://github.com/M-Colley/user-interface-metrics", tag = "v3.3.0" }
 torch = [
     { index = "pytorch-cpu", extra = "cpu" },
     { index = "pytorch-cu132", extra = "cu132" },
@@ -70,7 +73,7 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "NPY"]
 
-# `scripts/predict_uim.py` runs with UIM, which is not a dependency.
+# CI does not install the group `uim`.
 [tool.ty.analysis]
 allowed-unresolved-imports = ["uim.**"]
 

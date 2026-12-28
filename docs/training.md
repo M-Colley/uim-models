@@ -78,7 +78,9 @@ The comparison with m9, m30, and the ResNet-50 encoder is open, because the down
 
 ## Limits of the comparison
 
+- m9 was trained to predict which elements of a design people mark as important. m30 was trained on natural images and on information visualizations. The scores show how well their maps describe the gaze on the screenshots of UEyes.
 - UEyes takes webpages and posters from Imp1k, the training data of m9. m9 may have been trained on some of the test images.
+- The maps of m30 cover 0 to 0.5 s, 0.5 to 3 s, and 3 to 5 s according to its paper (Wang et al., 2023, arXiv 2112.02340). The maps of UEyes start at 0 s. The name of the weight file (`massvis_bucket_500_2000_5000`) suggests 2 s as the end of the second period. Each map of m30 is therefore also scored at every duration.
 - All 18 viewers of the test images also viewed training images. The scores therefore say nothing about new viewers or other eye trackers. m9 and m30 never saw data from these viewers.
 - Nine, four, or eight viewers saw each test image, depending on its block. The evaluation reports the CC that a perfect model would reach with these numbers of viewers.
 - The weights are for research only until a legal check of the screenshot rights.
