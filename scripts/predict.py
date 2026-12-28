@@ -25,6 +25,7 @@ def main(argv: list[str] | None = None) -> None:
     for run in args.runs:
         module = load_run(run).to(device)
         config = module.config
+        # Only the images and masks are used, so the offsets do not matter here.
         gaze = Gaze(data_dir() / config["data"])
         data = UEyes(gaze, Path(config["split"]), args.subset, config["size"])
         for index in range(len(data)):

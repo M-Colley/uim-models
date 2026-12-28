@@ -15,10 +15,16 @@ import argparse
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
 
 from uim_models.data import data_dir
-from uim_models.evaluate import MEASURES, center_bias, compare, markdown, per_image_scores
+from uim_models.evaluate import (
+    MEASURES,
+    center_bias,
+    compare,
+    markdown,
+    per_image_scores,
+    resize,
+)
 from uim_models.ueyes import (
     DURATIONS,
     Gaze,
@@ -30,11 +36,6 @@ from uim_models.ueyes import (
 )
 
 CENTER, MEAN = "center_bias", "category_mean"
-
-
-def resize(array: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
-    image = Image.fromarray(np.asarray(array, dtype=np.float32))
-    return np.asarray(image.resize(shape[::-1], Image.Resampling.BILINEAR))
 
 
 def main(argv: list[str] | None = None) -> None:

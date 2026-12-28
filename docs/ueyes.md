@@ -19,11 +19,12 @@ The recorded positions lie above the content that the viewers looked at. We meas
 | down | 53 | 25 | -8 to 120 | 0.86 | 0.91 |
 | to the right | 2 | 18 | -40 to 40 | 0.53 | 0.69 |
 
-On average, the fixations have to move down by 53 pixels, or about 1.4 degrees of visual angle. Three checks support this result:
+On average, the fixations have to move down by 53 pixels, or about 1.4 degrees of visual angle. Four checks support this result:
 
 1. A second estimate uses no image content. It searches for the shift that moves the fixations of a viewer to the fixations of the other viewers on the same screenshots. This shift is relative to the other viewers. Across viewers, it correlates with the shift from the edges (last column of the table).
 2. On screenshots with the full height of the screen, 9 % of the recorded fixations lie above the screen and 0.2 % lie below it. After the correction, 4.4 % lie above and 0.3 % below.
 3. The correction increases the agreement between viewers on images that did not contribute to the estimate (see [Agreement between viewers](#agreement-between-viewers)).
+4. The original models m9 and m30 were trained on other data. On the validation images, both fit the recorded positions best after their maps move up by 48 pixels (95 % interval 48 to 56). After the correction, the best shift is 8 pixels up. Its interval ranges from 8 pixels up to 8 pixels down for m9 at 7 s, and from 16 to 0 pixels up for the 3 s map of m30 at 3 s.
 
 The differences between viewers point to the calibration of the eye tracker as the source. The dataset contains no calibration data to confirm this. The published maps contain the offset as well.
 
@@ -104,6 +105,9 @@ We checked the estimate on 36 screenshots with at least 22 viewers. We drew four
 
 ```
 uv run --no-sync python scripts/estimate_offsets.py
+uv run --no-sync python scripts/predict_uim.py --subset val
+uv run --no-sync python scripts/check_offsets.py m9=runs/uim/m9/val
+uv run --no-sync python scripts/check_offsets.py m30=runs/uim/m30_3s/val --duration 3
 uv run --no-sync python scripts/compare_ueyes_maps.py
 uv run --no-sync python scripts/evaluate.py
 uv run --no-sync python scripts/check_noise_ceiling.py

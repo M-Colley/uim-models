@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass
 import numpy as np
 import pandas as pd
 import pysaliency
+from PIL import Image
 from pysaliency import metrics
 from pysaliency.saliency_map_models import RandomNoiseSaliencyMapModel
 from scipy import stats
@@ -33,6 +34,12 @@ class Interval:
     mean: float
     low: float
     high: float
+
+
+def resize(array: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
+    """The map on a grid of `shape`."""
+    image = Image.fromarray(np.asarray(array, dtype=np.float32))
+    return np.asarray(image.resize(shape[::-1], Image.Resampling.BILINEAR))
 
 
 def per_image_scores(
