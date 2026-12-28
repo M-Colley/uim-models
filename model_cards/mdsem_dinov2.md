@@ -100,9 +100,9 @@ The next table shows the CC in each category. Each category has 27 test images.
 ## Limits
 
 - All 18 viewers of the test images also viewed training images. The scores and their intervals describe new screenshots for known viewers. They do not contain the uncertainty from the choice of viewers.
-- Only `mdsem_dinov2` was trained on gaze data from these viewers. m30 was trained on natural images and on information visualizations. m9 was trained on other data to predict which elements people mark as important. It may have been trained on some of the test images, because UEyes takes webpages and posters from Imp1k. Its map is exactly zero for 15 % of the cells on average, which raises its KLD.
+- Only `mdsem_dinov2` was trained on gaze data from these viewers. m30 was trained on natural images and on information visualizations. m9 was trained on other data to predict which elements people mark as important. It may have been trained on some of the test images, because UEyes takes webpages and posters from Imp1k. The maps of m9 and m30 are exactly zero for 15 % and 4 % of the cells on average, which raises their KLD.
 - All gaze data come from one study.
-- The recorded gaze positions were too high. A constant shift for each viewer corrects them. In the upper 20 % of the screenshots, the corrected positions are still 24 to 32 screen pixels too high.
+- The recorded gaze positions were too high. A constant shift for each viewer corrects them. In the upper 20 % of the screenshots, the corrected positions are still 24 to 32 screen pixels too high. Fixations from the first second are still 16 pixels too high, which affects the 1 s map most.
 - The test images were scored in two rounds, because the first round revealed the wrong positions. `docs/training.md` describes both rounds.
 - UEyes covers four categories. Other interfaces were not tested.
 - The map shows the expected gaze of a group. Single persons can look elsewhere.
