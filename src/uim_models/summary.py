@@ -4,7 +4,7 @@ Means, bootstrap intervals, and paired differences of the scores per image.
 This module needs only NumPy, pandas, and SciPy.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -99,10 +99,20 @@ def summarize(
     return pd.DataFrame(rows)
 
 
+def cells(table: pd.DataFrame) -> list[str]:
+    """`mean [low, high]` of each row of `summarize`."""
+    intervals = table[["mean", "low", "high"]].itertuples(index=False)
+    return ["{:.3f} [{:.3f}, {:.3f}]".format(*interval) for interval in intervals]
+
+
+def markdown_table(header: Sequence[str], rows: Iterable[Sequence[str]]) -> str:
+    lines = (header, ["---"] * len(header), *rows)
+    return "\n".join("| " + " | ".join(line) + " |" for line in lines)
+
+
 def markdown(table: pd.DataFrame) -> str:
     """The output of `summarize` as Markdown tables."""
-    cells = table[["mean", "low", "high"]].itertuples(index=False)
-    table = table.assign(cell=["{:.3f} [{:.3f}, {:.3f}]".format(*cell) for cell in cells])
+    table = table.assign(cell=cells(table))
     lines = []
     for reference, group in table.groupby("reference", sort=False):
         kind = f"Differences to {reference}" if reference else "Scores"
@@ -116,7 +126,5 @@ def markdown(table: pd.DataFrame) -> str:
             lines += [f"## {title}", ""]
             lines += [f"Means over {' to '.join(map(str, sizes))} images with 95 % intervals.", ""]
             body = [[f"{duration} s", model, *row] for (duration, model), *row in wide.itertuples()]
-            for row in (["Duration", "Model", *wide.columns], ["---"] * (2 + wide.shape[1]), *body):
-                lines.append("| " + " | ".join(row) + " |")
-            lines.append("")
+            lines += [markdown_table(["Duration", "Model", *wide.columns], body), ""]
     return "\n".join(lines)

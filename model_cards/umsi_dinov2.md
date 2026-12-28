@@ -19,44 +19,59 @@
 
 ## Training data
 
-UEyes (Jiang et al., CHI 2023, https://doi.org/10.5281/zenodo.8010312, CC BY 4.0) contains webpages, desktop interfaces, mobile interfaces, and posters. The model was trained on 1,642 screenshots, and 183 other screenshots determined its settings. The target maps are computed from the fixation logs. `docs/ueyes.md` describes the maps and the split.
+UEyes (Jiang et al., CHI 2023, https://doi.org/10.5281/zenodo.8010312, CC BY 4.0) contains webpages, desktop interfaces, mobile interfaces, and posters. The model was trained on 1,642 screenshots, and 183 other screenshots determined its settings. The target maps are computed from the fixation logs after a correction of the gaze positions. `docs/ueyes.md` describes the correction, the maps, and the split.
 
 ## Results
 
-`umsi_dinov2` predicts the gaze better than the mean map of the category. Its correlation coefficient (CC) with the measured map is higher by 0.324. It reaches 86 % of the noise ceiling, which is the expected CC of a perfect model. The disagreement between viewers limits this value. At 7 s, `mdsem_dinov2` reaches the same level. The difference in CC (UMSI minus MD-SEM) is -0.001 [-0.010, 0.008] and not statistically significant.
+`umsi_dinov2` predicts the gaze better than m9. Its correlation coefficient (CC) with the measured map is higher by 0.293. The mean map of the category ignores the content of the screenshot, and `umsi_dinov2` exceeds its CC by 0.344. The model reaches 86 % of the noise ceiling, which is the expected CC of a perfect model. The disagreement between viewers limits this value. With a ResNet-50 encoder (`umsi_resnet50`), the CC is lower by 0.093. At 7 s, we found no statistically significant difference to `mdsem_dinov2`. The difference in CC (UMSI minus MD-SEM) is 0.001 [-0.008, 0.010].
 
 The table shows means over the 108 test images of UEyes with 95 % bootstrap intervals over images. The scores of an image are averaged over the three seeds. The mean map of the category and the centered Gaussian ignore the content of the screenshot. The other measures are the Kullback-Leibler divergence (KLD), the normalized scanpath saliency (NSS), the similarity (SIM), and two variants of the area under the curve (AUC). AUC-Judd compares the fixated pixels with all other pixels of the image. Shuffled AUC (sAUC) compares them with the fixations on other images. A lower KLD is better. For all other measures, a higher value is better.
 
+<!-- table: measures umsi_dinov2 m9 umsi_resnet50 category_mean center_bias noise_ceiling -->
+
 | Duration | Map | CC | KLD | NSS | SIM | AUC-Judd | sAUC |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 7 s | `umsi_dinov2` | 0.742 [0.718, 0.763] | 0.414 [0.382, 0.450] | 1.552 [1.469, 1.655] | 0.665 [0.650, 0.679] | 0.835 [0.825, 0.845] | 0.742 [0.728, 0.754] |
-| 7 s | mean map of the category | 0.418 [0.387, 0.448] | 0.887 [0.831, 0.944] | 0.838 [0.778, 0.898] | 0.479 [0.463, 0.497] | 0.735 [0.721, 0.749] | 0.524 [0.505, 0.542] |
-| 7 s | centered Gaussian | 0.197 [0.162, 0.231] | 1.143 [1.087, 1.203] | 0.394 [0.328, 0.461] | 0.397 [0.382, 0.413] | 0.619 [0.599, 0.638] | 0.500 [0.478, 0.522] |
-| 7 s | noise ceiling | 0.862 [0.849, 0.875] |  |  |  |  |  |
+| 7 s | `umsi_dinov2` | 0.740 [0.716, 0.761] | 0.409 [0.378, 0.445] | 1.529 [1.448, 1.626] | 0.668 [0.653, 0.682] | 0.831 [0.821, 0.840] | 0.748 [0.735, 0.761] |
+| 7 s | m9 | 0.447 [0.418, 0.474] | 1.156 [1.050, 1.313] | 0.910 [0.836, 0.998] | 0.516 [0.502, 0.529] | 0.739 [0.725, 0.752] | 0.638 [0.622, 0.653] |
+| 7 s | `umsi_resnet50` | 0.647 [0.618, 0.674] | 0.533 [0.494, 0.576] | 1.330 [1.247, 1.432] | 0.611 [0.595, 0.627] | 0.809 [0.798, 0.820] | 0.715 [0.700, 0.729] |
+| 7 s | mean map of the category | 0.396 [0.364, 0.428] | 0.896 [0.840, 0.954] | 0.778 [0.718, 0.840] | 0.478 [0.461, 0.496] | 0.719 [0.705, 0.734] | 0.524 [0.506, 0.543] |
+| 7 s | centered Gaussian | 0.220 [0.186, 0.253] | 1.096 [1.042, 1.154] | 0.436 [0.374, 0.502] | 0.410 [0.395, 0.425] | 0.630 [0.612, 0.649] | 0.501 [0.481, 0.522] |
+| 7 s | noise ceiling | 0.864 [0.851, 0.877] |  |  |  |  |  |
 
-The next table shows the paired differences to the mean map of the category.
+The next table shows the paired differences to the other maps.
 
-| Duration | CC | KLD | NSS | SIM | AUC-Judd | sAUC |
+<!-- table: measures umsi_dinov2:category_mean umsi_dinov2:m9 umsi_dinov2:umsi_resnet50 -->
+
+| Duration | Map | CC | KLD | NSS | SIM | AUC-Judd | sAUC |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 7 s | `umsi_dinov2` minus mean map of the category | 0.344 [0.311, 0.376] | -0.487 [-0.538, -0.438] | 0.751 [0.674, 0.838] | 0.190 [0.173, 0.209] | 0.112 [0.099, 0.125] | 0.224 [0.205, 0.245] |
+| 7 s | `umsi_dinov2` minus m9 | 0.293 [0.266, 0.320] | -0.747 [-0.904, -0.641] | 0.619 [0.562, 0.682] | 0.152 [0.138, 0.165] | 0.092 [0.083, 0.102] | 0.111 [0.098, 0.125] |
+| 7 s | `umsi_dinov2` minus `umsi_resnet50` | 0.093 [0.077, 0.111] | -0.123 [-0.147, -0.103] | 0.199 [0.166, 0.241] | 0.057 [0.049, 0.066] | 0.022 [0.018, 0.026] | 0.033 [0.027, 0.040] |
+
+The next table shows the CC in each category. Each category has 27 test images.
+
+<!-- table: categories umsi_dinov2 m9 umsi_resnet50 category_mean noise_ceiling -->
+
+| Duration | Category | `umsi_dinov2` | m9 | `umsi_resnet50` | mean map of the category | noise ceiling |
 | --- | --- | --- | --- | --- | --- | --- |
-| 7 s | 0.324 [0.293, 0.356] | -0.473 [-0.523, -0.425] | 0.715 [0.639, 0.798] | 0.186 [0.168, 0.204] | 0.101 [0.089, 0.113] | 0.218 [0.198, 0.239] |
-
-The next table shows the CC in each category.
-
-| Duration | Category | n | CC | Mean map of the category | Noise ceiling |
-| --- | --- | --- | --- | --- | --- |
-| 7 s | desktop | 27 | 0.711 [0.659, 0.748] | 0.337 [0.279, 0.391] | 0.852 [0.829, 0.871] |
-| 7 s | mobile | 27 | 0.827 [0.796, 0.853] | 0.493 [0.438, 0.545] | 0.906 [0.885, 0.923] |
-| 7 s | poster | 27 | 0.749 [0.698, 0.787] | 0.435 [0.359, 0.505] | 0.864 [0.833, 0.887] |
-| 7 s | web | 27 | 0.681 [0.641, 0.718] | 0.406 [0.357, 0.455] | 0.821 [0.790, 0.849] |
+| 7 s | desktop | 0.703 [0.654, 0.739] | 0.428 [0.365, 0.491] | 0.581 [0.523, 0.628] | 0.312 [0.253, 0.366] | 0.849 [0.824, 0.869] |
+| 7 s | mobile | 0.827 [0.795, 0.852] | 0.503 [0.441, 0.552] | 0.764 [0.718, 0.803] | 0.473 [0.413, 0.526] | 0.905 [0.885, 0.922] |
+| 7 s | poster | 0.758 [0.711, 0.794] | 0.441 [0.387, 0.493] | 0.657 [0.592, 0.704] | 0.412 [0.333, 0.485] | 0.869 [0.840, 0.891] |
+| 7 s | web | 0.672 [0.630, 0.711] | 0.416 [0.368, 0.462] | 0.587 [0.542, 0.629] | 0.387 [0.338, 0.436] | 0.828 [0.798, 0.857] |
 
 ## Limits
 
 - All 18 viewers of the test images also viewed training images. The scores describe new screenshots and known viewers.
+- Only `umsi_dinov2` and `umsi_resnet50` were trained on gaze data from these viewers. m9 was trained on other data to predict which elements people mark as important. It may have been trained on some of the test images, because UEyes takes webpages and posters from Imp1k.
 - All gaze data come from one study.
+- The recorded gaze positions were too high. A constant shift for each viewer corrects them. In the upper 20 % of the screenshots, the corrected positions are still 24 to 32 screen pixels too high.
+- The test images were scored in two rounds, because the first round revealed the wrong positions. `docs/training.md` describes both rounds.
 - UEyes covers four categories. Other interfaces were not tested.
 - The map shows the expected gaze of a group. Single persons can look elsewhere.
 
 ## Reproduce
+
+The tables are computed from `scores/ueyes_test.csv`. `uv run --no-sync python scripts/write_tables.py --check` recomputes them. The commands below train the model and score it.
 
 ```
 uv sync --extra cu132 --group dev

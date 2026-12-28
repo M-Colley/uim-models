@@ -91,11 +91,52 @@ The table shows the CC on the validation images. The search chose a learning rat
 | MD-SEM, DINOv2 | 0.001 | 1 | 0.7271 | 0.7258, 0.7265, 0.7291 |  |
 | MD-SEM, DINOv2 | 0.001 | 10 | 0.7187 | 0.7160, 0.7201, 0.7202 |  |
 
+### Test
+
+UMSI and MD-SEM exceed the mean map of the category at every duration that they predict. Both therefore meet the criterion for a candidate. The table shows the mean CC on the test images with 95 % intervals.
+
+<!-- table: durations category_mean m9 m30_3s umsi_resnet50 mdsem_dinov2 umsi_dinov2 noise_ceiling -->
+
+| Map | 1 s | 3 s | 7 s |
+| --- | --- | --- | --- |
+| mean map of the category | 0.438 [0.409, 0.467] | 0.421 [0.386, 0.457] | 0.396 [0.364, 0.428] |
+| m9 | 0.335 [0.312, 0.358] | 0.431 [0.403, 0.458] | 0.447 [0.418, 0.474] |
+| m30, 3 s map | 0.338 [0.309, 0.368] | 0.465 [0.434, 0.496] | 0.465 [0.435, 0.495] |
+| `umsi_resnet50` |  |  | 0.647 [0.618, 0.674] |
+| `mdsem_dinov2` | 0.629 [0.595, 0.659] | 0.733 [0.705, 0.758] | 0.739 [0.715, 0.759] |
+| `umsi_dinov2` |  |  | 0.740 [0.716, 0.761] |
+| noise ceiling | 0.750 [0.724, 0.774] | 0.843 [0.825, 0.858] | 0.864 [0.851, 0.877] |
+
+The next table shows the paired differences in CC. The rows follow the order of the planned comparisons. The last row is exploratory, and so are the comparisons with the 3 s map of m30 at 1 s and 7 s.
+
+<!-- table: durations umsi_dinov2:category_mean mdsem_dinov2:category_mean umsi_dinov2:m9 mdsem_dinov2:m9 mdsem_dinov2:m30_3s umsi_dinov2:umsi_resnet50 umsi_dinov2:mdsem_dinov2 mdsem_dinov2:m30_5s -->
+
+| Map | 1 s | 3 s | 7 s |
+| --- | --- | --- | --- |
+| `umsi_dinov2` minus mean map of the category |  |  | 0.344 [0.311, 0.376] |
+| `mdsem_dinov2` minus mean map of the category | 0.191 [0.160, 0.222] | 0.312 [0.279, 0.348] | 0.342 [0.308, 0.377] |
+| `umsi_dinov2` minus m9 |  |  | 0.293 [0.266, 0.320] |
+| `mdsem_dinov2` minus m9 | 0.293 [0.259, 0.326] | 0.302 [0.269, 0.333] | 0.291 [0.266, 0.319] |
+| `mdsem_dinov2` minus m30, 3 s map | 0.291 [0.257, 0.324] | 0.268 [0.237, 0.299] | 0.274 [0.248, 0.303] |
+| `umsi_dinov2` minus `umsi_resnet50` |  |  | 0.093 [0.077, 0.111] |
+| `umsi_dinov2` minus `mdsem_dinov2` |  |  | 0.001 [-0.008, 0.010] |
+| `mdsem_dinov2` minus m30, 5 s map | 0.352 [0.319, 0.383] | 0.329 [0.294, 0.363] | 0.244 [0.220, 0.269] |
+
+- **Original models:** UMSI and MD-SEM exceed m9, and MD-SEM exceeds the 3 s map of m30. At 7 s, the 5 s map of m30 fits better than its 3 s map. MD-SEM exceeds this map as well.
+- **Encoder:** UMSI has a higher CC with DINOv2 than with ResNet-50.
+- **UMSI and MD-SEM:** we found no statistically significant difference at 7 s, neither in CC nor in the other five measures.
+- **Other measures and categories:** in the first four comparisons, the first model is better in all six measures. Its CC is also higher in each of the four categories. All these intervals exclude zero.
+
+The predictions of m9 and m30 are the same in both rounds, and only the gaze maps changed. The CC of m9 and of the 3 s map of m30 rises by 0.04 to 0.07. The CC of the retrained models changes by less than 0.005.
+
+The [model cards](../model_cards) contain all measures and categories. `scores/ueyes_test.csv` contains the scores of every test image. `scripts/compare.py` computes the means, intervals, and differences from this file. The scored UMSI runs were trained with commit `6eed231`, and the scored MD-SEM runs with commit `98fa6e0`.
+
 ## Limits of the comparison
 
+- Only the new models were trained on UEyes. The maps of m9 and m30 are scored as UIM computes them, without any adaptation to UEyes. A test on a second dataset is missing.
 - m9 was trained to predict which elements of a design people mark as important. m30 was trained on natural images and on information visualizations. The scores show how well their maps describe the gaze on the screenshots of UEyes.
 - UEyes takes webpages and posters from Imp1k, the training data of m9. m9 may have been trained on some of the test images.
 - The maps of m30 cover 0 to 0.5 s, 0.5 to 3 s, and 3 to 5 s according to its paper (Wang et al., 2023, arXiv 2112.02340). The maps of UEyes start at 0 s. The name of the weight file (`massvis_bucket_500_2000_5000`) suggests 2 s as the end of the second period. Each map of m30 is therefore also scored at every duration.
-- All 18 viewers of the test images also viewed training images. The scores therefore say nothing about new viewers or other eye trackers. m9 and m30 never saw data from these viewers.
+- All 18 viewers of the test images also viewed training images. The scores therefore say nothing about new viewers or other eye trackers.
 - Nine, four, or eight viewers saw each test image, depending on its block. The evaluation reports the CC that a perfect model would reach with these numbers of viewers.
 - The weights are for research only until a legal check of the screenshot rights.

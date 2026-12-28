@@ -74,7 +74,9 @@ Near-copies are screenshots whose edge maps correlate at 0.75 or higher. Edge ma
 
 Both baselines ignore the content of the screenshot. The table shows means over the 108 test images with 95 % bootstrap intervals.
 
-| Duration | Baseline | CC | KLD | NSS | SIM | AUC-Judd | sAUC |
+<!-- table: measures category_mean center_bias -->
+
+| Duration | Map | CC | KLD | NSS | SIM | AUC-Judd | sAUC |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 s | mean map of the category | 0.438 [0.409, 0.467] | 1.318 [1.235, 1.401] | 1.399 [1.318, 1.487] | 0.371 [0.353, 0.391] | 0.847 [0.836, 0.857] | 0.532 [0.510, 0.554] |
 | 1 s | centered Gaussian | 0.121 [0.094, 0.148] | 2.008 [1.939, 2.074] | 0.391 [0.301, 0.478] | 0.212 [0.201, 0.223] | 0.638 [0.612, 0.662] | 0.493 [0.464, 0.521] |
