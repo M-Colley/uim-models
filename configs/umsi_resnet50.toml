@@ -6,6 +6,8 @@ data = "ueyes/UEyes_dataset"
 split = "splits/ueyes.csv"
 offsets = "offsets/ueyes.csv"
 duration = 7
+# Best value of the search, see docs/training.md.
+lr = 3e-4
 
 # `scripts/train.py --search` compares these values on the validation images.
 [search]

@@ -8,7 +8,7 @@ The first round trained and tested the models on the recorded gaze positions of 
 
 The second round uses the corrected positions. It repeats the search, the training, and the test with the protocol below. The test images are therefore scored twice, and the decision to correct the positions was made after the first test. The estimate of the offsets uses the training images and no model prediction. The paragraphs above and the list of comparisons in [Test](#test) were committed before the first run of the second round.
 
-The first search of the second round revealed an error in the loss of UMSI. Two of the twelve UMSI runs that it started stopped, both with a learning rate of 0.001 and seed 2. The code computed the cross entropy of the classes from probabilities in 32 bits. When the model was almost certain of a wrong class, the probability of this class was rounded to 1. The gradient was then up to 17,500 times too large. In both runs, the first such step ruined the model, and the gradient became undefined 73 and 63 batches later. `uim_models.losses` now computes the cross entropy from the logits, which gives the exact gradient. The loss was corrected before any test image was scored in the second round. All UMSI runs of the second round are repeated with the corrected loss. MD-SEM predicts no class, so the runs of its search are kept. The three MD-SEM runs with the chosen settings are repeated to verify that the correction does not change them. The UMSI runs of the first round used the incorrect loss.
+The first search of the second round revealed an error in the loss of UMSI. Two of the twelve UMSI runs that it started stopped, both with a learning rate of 0.001 and seed 2. The code computed the cross entropy of the classes from probabilities in 32 bits. When the model was almost certain of a wrong class, the probability of this class was rounded to 1. The gradient was then up to 17,500 times too large. In both runs, the first such step ruined the model, and the gradient became undefined 73 and 63 batches later. `uim_models.losses` now computes the cross entropy from the logits, which gives the exact gradient. The loss was corrected before any trained model of the second round was tested. All UMSI runs of the second round were repeated with the corrected loss. MD-SEM predicts no class, so the runs of its search were kept. The three MD-SEM runs with the chosen settings were repeated with the corrected code. Their weights and validation scores are identical to those of the first runs, bit for bit. The UMSI runs of the first round used the incorrect loss.
 
 ## Models
 
@@ -72,7 +72,24 @@ The models of the first round learned the offset of the recorded positions. Thei
 
 ## Second round: corrected positions
 
-The runs of the second round start after this version of the document.
+### Search
+
+The table shows the CC on the validation images. The search chose a learning rate of 0.0003 for every model and an NSS weight of 1 for MD-SEM. This learning rate lies inside the tested range, so the range was not extended. These scores and the chosen values were committed before the trained models were tested.
+
+| Model | Learning rate | NSS weight | Mean validation CC | CC with seeds 1, 2, and 3 | Chosen |
+| --- | --- | --- | --- | --- | --- |
+| UMSI, DINOv2 | 0.0001 |  | 0.7664 | 0.7631, 0.7649, 0.7712 |  |
+| UMSI, DINOv2 | 0.0003 |  | 0.7720 | 0.7719, 0.7714, 0.7725 | yes |
+| UMSI, DINOv2 | 0.001 |  | 0.7712 | 0.7718, 0.7721, 0.7697 |  |
+| UMSI, ResNet-50 | 0.0001 |  | 0.6744 | 0.6704, 0.6791, 0.6736 |  |
+| UMSI, ResNet-50 | 0.0003 |  | 0.6781 | 0.6771, 0.6802, 0.6770 | yes |
+| UMSI, ResNet-50 | 0.001 |  | 0.6711 | 0.6673, 0.6752, 0.6709 |  |
+| MD-SEM, DINOv2 | 0.0001 | 1 | 0.7248 | 0.7247, 0.7243, 0.7254 |  |
+| MD-SEM, DINOv2 | 0.0001 | 10 | 0.7137 | 0.7104, 0.7147, 0.7161 |  |
+| MD-SEM, DINOv2 | 0.0003 | 1 | 0.7293 | 0.7268, 0.7314, 0.7296 | yes |
+| MD-SEM, DINOv2 | 0.0003 | 10 | 0.7153 | 0.7126, 0.7129, 0.7203 |  |
+| MD-SEM, DINOv2 | 0.001 | 1 | 0.7271 | 0.7258, 0.7265, 0.7291 |  |
+| MD-SEM, DINOv2 | 0.001 | 10 | 0.7187 | 0.7160, 0.7201, 0.7202 |  |
 
 ## Limits of the comparison
 
