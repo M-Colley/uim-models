@@ -15,10 +15,12 @@ EPS = 1e-12
 
 
 def _standardize(x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
-    """Zero mean and unit variance over the valid pixels, zero elsewhere."""
+    """Zero mean and unit variance over the valid pixels, zero elsewhere and for constant maps."""
     count = mask.sum((-2, -1), keepdim=True)
     centered = (x - (x * mask).sum((-2, -1), keepdim=True) / count) * mask
-    std = (centered.square().sum((-2, -1), keepdim=True) / count).sqrt()
+    variance = centered.square().sum((-2, -1), keepdim=True) / count
+    # The square root has an infinite slope at zero, which would give NaN gradients.
+    std = torch.where(variance > 0, variance, 1).sqrt()
     return centered / (std + EPS)
 
 
@@ -51,15 +53,23 @@ def importance_loss(
     pred: torch.Tensor,
     target: torch.Tensor,
     mask: torch.Tensor,
-    probabilities: torch.Tensor,
+    logits: torch.Tensor,
     category: torch.Tensor,
 ) -> torch.Tensor:
-    """UMSI: 10 KL - 3 CC + 5 binary cross entropy of the softmax class probabilities."""
-    onehot = F.one_hot(category, probabilities.shape[-1]).to(probabilities.dtype)
+    """
+    UMSI: 10 KL - 3 CC + 5 binary cross entropy of the softmax class probabilities.
+
+    The cross entropy is computed from the logits. A confident error rounds a probability
+    to 1, and the gradient of the plain formula is then thousands of times too large.
+    """
+    onehot = F.one_hot(category, logits.shape[-1]).to(logits.dtype)
+    own = torch.eye(logits.shape[-1], dtype=torch.bool, device=logits.device)
+    others = torch.where(own, -torch.inf, logits[:, None]).logsumexp(-1)
     return (
         10 * kl(pred, target, mask).mean()
         - 3 * cc(pred, target, mask).mean()
-        + 5 * F.binary_cross_entropy(probabilities, onehot)
+        # The sigmoid of `logits - others` is the softmax of `logits`.
+        + 5 * F.binary_cross_entropy_with_logits(logits - others, onehot)
     )
 
 

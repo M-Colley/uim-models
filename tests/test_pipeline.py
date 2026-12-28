@@ -46,11 +46,13 @@ def test_search_shares_runs_with_the_chosen_settings(monkeypatch, tmp_path):
     assert set(chosen) < set(runs)
 
 
-def test_train_resume_predict_evaluate(ueyes_root, tmp_path, monkeypatch):
+@pytest.fixture
+def small(ueyes_root, tmp_path):
+    """Settings for a short training on the synthetic data."""
     split, offsets = tmp_path / "split.csv", tmp_path / "offsets.csv"
     make_split(ueyes_root, split)
     script("estimate_offsets")([f"--data={ueyes_root}", f"--split={split}", f"--out={offsets}"])
-    config = load_config(ROOT / "configs" / "mdsem_dinov2.toml") | {
+    return {
         "data": str(ueyes_root),
         "split": str(split),
         "offsets": str(offsets),
@@ -59,6 +61,18 @@ def test_train_resume_predict_evaluate(ueyes_root, tmp_path, monkeypatch):
         "batch_size": 16,
         "epochs": 2,
     }
+
+
+def test_training_stops_if_the_loss_is_not_finite(small, tmp_path):
+    config = load_config(ROOT / "configs" / "umsi_dinov2.toml") | small | {"lr": 1e30}
+    with pytest.raises(FloatingPointError, match="epoch 0"):
+        fit(config, tmp_path / "run", seed=1)
+    assert not (tmp_path / "run" / "done.json").exists()
+
+
+def test_train_resume_predict_evaluate(small, ueyes_root, tmp_path, monkeypatch):
+    split, offsets = small["split"], small["offsets"]
+    config = load_config(ROOT / "configs" / "mdsem_dinov2.toml") | small
     run = tmp_path / "run"
 
     def interrupt(module):
@@ -82,7 +96,7 @@ def test_train_resume_predict_evaluate(ueyes_root, tmp_path, monkeypatch):
 
     torch.manual_seed(1)  # checkpoints omit the frozen encoder, which is random in this test
     module = load_run(run)
-    batch = default_collate(load_items(ueyes_root, split, offsets, 56)["val"])
+    batch = default_collate(load_items(ueyes_root, Path(split), Path(offsets), 56)["val"])
     with torch.no_grad():
         scores = cc(module(batch)[0], batch["heatmaps"], batch["mask"])
     assert scores.mean().item() == pytest.approx(val_cc, abs=1e-4)

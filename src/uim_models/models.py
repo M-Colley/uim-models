@@ -141,7 +141,7 @@ def to_density(logits: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
 
 
 class ImportanceModel(nn.Module):
-    """UMSI. Returns the density `(B, 1, H, W)` and the class probabilities `(B, 4)`."""
+    """UMSI. Returns the density `(B, 1, H, W)` and the logits of the classes `(B, 4)`."""
 
     def __init__(self, encoder: Encoder, classes: int = 4):
         super().__init__()
@@ -170,7 +170,7 @@ class ImportanceModel(nn.Module):
         code = self.branch(features)
         pyramid = self.aspp(features)
         joined = torch.cat([pyramid, code[..., None, None].expand_as(pyramid)], dim=1)
-        return to_density(self.decoder(joined), mask), self.classifier(code).softmax(-1)
+        return to_density(self.decoder(joined), mask), self.classifier(code)
 
 
 class TemporalExcitation(nn.Module):

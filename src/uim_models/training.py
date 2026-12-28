@@ -97,20 +97,24 @@ class Module(lightning.LightningModule):
         return self.model(batch["image"] / 255, batch["mask"])
 
     def _loss(self, batch: dict, stage: str) -> torch.Tensor:
-        pred, probabilities = self(batch)
+        pred, logits = self(batch)
         keep = [DURATIONS.index(d) for d in self.durations]
         target, mask = batch["heatmaps"][:, keep], batch["mask"]
-        if probabilities is None:
+        if logits is None:
             fixations = batch["fixations"][:, keep]
             loss = multi_duration_loss(pred, target, fixations, mask, self.config["nss_weight"])
         else:
-            loss = importance_loss(pred, target, mask, probabilities, batch["category"])
+            loss = importance_loss(pred, target, mask, logits, batch["category"])
         values = {f"{stage}_loss": loss, f"{stage}_cc": cc(pred, target, mask).mean()}
         self.log_dict(values, on_step=False, on_epoch=True, batch_size=len(pred), prog_bar=True)
         return loss
 
     def training_step(self, batch, batch_idx):
         return self._loss(batch, "train")
+
+    def on_train_epoch_end(self):
+        if not self.trainer.callback_metrics["train_loss"].isfinite():
+            raise FloatingPointError(f"the loss is not finite in epoch {self.current_epoch}")
 
     def validation_step(self, batch, batch_idx):
         self._loss(batch, "val")
