@@ -6,6 +6,9 @@
 
 uv run --no-project sample_size.py PATH   # PATH is the extracted `UEyes_dataset` directory
 
+The recorded positions of UEyes lie above the content that the viewers looked at. The script
+moves the fixations of each viewer by the shift in `offsets/ueyes.csv` of this repository.
+
 A CodeCharts point shows where a participant looks when the image disappears. UEyes offers two
 substitutes: all fixations within the duration, and the fixations of its last second. The two
 halves of a split contain different viewers, as in the analysis of H1.
@@ -36,9 +39,10 @@ CRITERION = 0.80  # H1
 SPLITS = 20
 
 IMAGES = 900  # protocol.md
+OFFSETS = Path(__file__).parents[2] / "offsets" / "ueyes.csv"
 
 
-def read_images(root, count):
+def read_images(root, offsets, count):
     """Per image: shape of its map, and position on the map, onset, and viewer of fixations."""
     columns = ["MEDIA_NAME", "FPOGX", "FPOGY", "FPOGS"]
     logs = pd.concat(
@@ -46,6 +50,8 @@ def read_images(root, count):
         for path in sorted((root / "eyetracker_logs").glob("*_fixations.csv"))
     )
     logs = logs[logs["FPOGS"] >= ONSET]
+    shifts = pd.read_csv(offsets, index_col="viewer").loc[logs["viewer"], ["dx", "dy"]]
+    logs[["FPOGX", "FPOGY"]] += shifts.to_numpy() / SCREEN
     names = pd.Series(sorted(logs["MEDIA_NAME"].unique())).sample(count, random_state=0)
     images = []
     for name, rows in logs[logs["MEDIA_NAME"].isin(set(names))].groupby("MEDIA_NAME"):
@@ -127,8 +133,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("ueyes", type=Path)
     parser.add_argument("--images", type=int, default=400)
+    parser.add_argument("--offsets", type=Path, default=OFFSETS, help="shift of each viewer")
     args = parser.parse_args()
-    images = read_images(args.ueyes, args.images)
+    images = read_images(args.ueyes, args.offsets, args.images)
 
     with ProcessPoolExecutor() as pool:
 

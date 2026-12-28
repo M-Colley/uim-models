@@ -30,9 +30,9 @@ The target is 900 static images: 225 webpages, 225 desktop interfaces, 225 mobil
 
 ## 6. Participants and sample size
 
-Participants are adults (18 or older) with normal or corrected-to-normal vision who use a desktop or laptop computer. They are recruited through [RECRUITMENT PLATFORM] and paid [PAYMENT]. Each person takes part once. The target is 22, 44, and 66 valid gaze points per image at 1 s, 3 s, and 7 s. UEyes fixations predict a reliability of 0.81 at 1 s, 0.80 to 0.85 at 3 s, and 0.69 to 0.83 at 7 s (`sample_size.md`). H1 can therefore fail at 7 s. With an expected exclusion rate of 20 %, 28 sessions per list are collected, 1,680 in total. The pilot estimates the reliability at 7 s. The number of points or images is updated after the pilot and before the preregistration is submitted.
+Participants are adults (18 or older) with normal or corrected-to-normal vision who use a desktop or laptop computer. They are recruited through [RECRUITMENT PLATFORM] and paid [PAYMENT]. Each person takes part once. The target is 22, 44, and 66 valid gaze points per image at 1 s, 3 s, and 7 s. UEyes fixations predict a reliability of 0.82 at 1 s, 0.80 to 0.86 at 3 s, and 0.67 to 0.82 at 7 s (`sample_size.md`). H1 can therefore fail at 7 s. With an expected exclusion rate of 20 %, 28 sessions per list are collected, 1,680 in total. The pilot estimates the reliability at 7 s. The number of points or images is updated after the pilot and before the preregistration is submitted.
 
-H2 is tested over 900 images. A mean difference of 0.011 in CC is detectable at a two-sided alpha of .0167 (three pairs) and a power of .90 (normal approximation). This value uses the largest standard deviation of the difference per image in UEyes, 0.093 for maps with 10 points per half. The mean differences in UEyes are 0.048 to 0.141 (`sample_size.md`).
+H2 is tested over 900 images. A mean difference of 0.011 in CC is detectable at a two-sided alpha of .0167 (three pairs) and a power of .90 (normal approximation). This value uses the largest standard deviation of the difference per image in UEyes, 0.092 for maps with 10 points per half. The mean differences in UEyes are 0.044 to 0.140 (`sample_size.md`).
 
 Stopping rule: data collection ends when each list has 28 submitted sessions. No hypothesis is tested before that.
 
@@ -67,7 +67,7 @@ Validation images show one simple face on a plain background at a random positio
 
 ## 9. Validation arm (decision of the maintainer)
 
-No source used here validates CodeCharts against eye tracking on user interfaces. A separate list shows 40 UEyes images, 10 per category, at the three durations. These images are third-party screenshots. Their gaze points serve research only and stay outside the released training set. The eye-tracking maps are computed from the fixation positions in the logs. The arm needs about 40 x (28 + 56 + 84) / 90 = 75 additional sessions.
+No source used here validates CodeCharts against eye tracking on user interfaces. A separate list shows 40 UEyes images, 10 per category, at the three durations. These images are third-party screenshots. Their gaze points serve research only and stay outside the released training set. The eye-tracking maps are computed from the fixation positions in the logs. The recorded positions lie above the content that the viewers looked at, by 53 pixels of the UEyes screen on average. The fixations of each viewer are therefore moved by the shift in `offsets/ueyes.csv`. The shifts were estimated from the UEyes images, without CodeCharts data. The arm needs about 40 x (28 + 56 + 84) / 90 = 75 additional sessions.
 
 ## 10. Pilot
 
@@ -95,7 +95,7 @@ Maps: one point per participant and image at the code center in image coordinate
 
 - H1: per image and duration, 10 random splits of participants into halves, Pearson correlation of the two maps, Spearman-Brown correction, mean over splits. Report the mean over images with a 95 % BCa bootstrap interval over images, per duration and category. H1 is supported at a duration if the lower bound is at least 0.80.
 - H2: per image and duration pair, split-half correlation within each duration minus correlation between durations, with equal group sizes. Report the mean difference with a 95 % BCa bootstrap interval. H2 is supported for a pair if the interval lies above 0. Three pairs are tested with intervals at 98.33 %.
-- H3: CC, SIM, NSS, and KLD of CodeCharts maps against UEyes maps, compared with the mean UEyes map of the category, computed without the 40 images, and with the UEyes inter-observer value. The mean map is a stricter baseline than a centered Gaussian. On the UEyes test images, it reaches a CC of 0.42 to 0.45, and the Gaussian reaches 0.08 to 0.20. Report paired differences with 95 % BCa intervals.
+- H3: CC, SIM, NSS, and KLD of CodeCharts maps against UEyes maps, compared with the mean UEyes map of the category, computed without the 40 images, and with the UEyes inter-observer value. The mean map is a stricter baseline than a centered Gaussian. On the UEyes test images, it reaches a CC of 0.40 to 0.44, and the Gaussian reaches 0.12 to 0.22. Report paired differences with 95 % BCa intervals.
 
 The same participants see all images of one set, so the errors of these images can correlate. A sensitivity analysis for H1 to H3 therefore resamples participants within lists and then images within sets. If it changes a decision, the paper reports the hypothesis as unsupported.
 
