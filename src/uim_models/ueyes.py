@@ -91,13 +91,21 @@ class Gaze:
 
     The published maps show one gaze sample from the end of each fixation. This class
     uses the position of the fixation. It drops fixations that started on the previous
-    screenshot. `docs/ueyes.md` gives the reasons. `published=True` reproduces the
-    published maps.
+    screenshot. The recorded positions lie above the content that the viewers looked at.
+    `offsets` is a table with the shift `dx, dy` of each viewer in screen pixels, and
+    without it, the positions stay as recorded. `docs/ueyes.md` gives the reasons.
+    `published=True` reproduces the published maps.
     """
 
     def __init__(
-        self, root: Path, published: bool = False, logs: pd.DataFrame | None = None
+        self,
+        root: Path,
+        offsets: Path | None = None,
+        published: bool = False,
+        logs: pd.DataFrame | None = None,
     ) -> None:
+        if published and offsets is not None:
+            raise ValueError("the published maps contain no correction of the offsets")
         self.root, self.published = Path(root), published
         logs = read_logs(self.root) if logs is None else logs
         if published:
@@ -106,6 +114,9 @@ class Gaze:
         else:
             logs = logs[logs["onset"] >= ONSET]
         logs = logs[["name", "viewer", "x", "y", "onset", "duration"]]
+        if offsets is not None:
+            shifts = pd.read_csv(offsets, index_col="viewer").loc[logs["viewer"], ["dx", "dy"]]
+            logs = logs.assign(**(logs[["x", "y"]] + shifts.to_numpy() / SCREEN))
         self._rows = {Path(name).stem: rows for name, rows in logs.groupby("name")}
         self.names = sorted(self._rows)
 
@@ -197,6 +208,12 @@ def agreement(maps: np.ndarray, splits: int = 10) -> float:
     return float(np.mean(values)) if values else np.nan
 
 
+def edge_strength(image: Image.Image) -> np.ndarray:
+    """Root of the largest gradient over the color channels."""
+    pixels = np.asarray(image, dtype=np.float32)
+    return np.sqrt(np.hypot(*np.gradient(pixels, axis=(0, 1))).max(axis=2))
+
+
 def letterbox(height: int, width: int, size: int = SIZE) -> tuple[int, int, int, int]:
     """Top, left, height, and width of the image inside a `size` x `size` square."""
     scale = size / max(height, width)
@@ -213,9 +230,7 @@ def near_duplicate_groups(root: Path, names: list[str]) -> np.ndarray:
     """
 
     def edges(name: str) -> np.ndarray:
-        image = load_image(root, name).resize((256, 256))
-        pixels = np.asarray(image, dtype=np.float32)
-        strength = np.sqrt(np.hypot(*np.gradient(pixels, axis=(0, 1))).max(axis=2))
+        strength = edge_strength(load_image(root, name).resize((256, 256)))
         return strength.reshape(64, 4, 64, 4).mean(axis=(1, 3)).ravel()
 
     with ThreadPoolExecutor() as pool:

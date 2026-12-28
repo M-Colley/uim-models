@@ -1,9 +1,10 @@
 model = "importance"
 encoder = "resnet50"
 seeds = [1, 2, 3]
-# `data` is relative to the data directory, `split` to the repository.
+# `data` is relative to the data directory, `split` and `offsets` to the repository.
 data = "ueyes/UEyes_dataset"
 split = "splits/ueyes.csv"
+offsets = "offsets/ueyes.csv"
 duration = 7
 
 # `scripts/train.py --search` compares these values on the validation images.

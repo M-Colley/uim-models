@@ -1,28 +1,52 @@
 # UEyes: gaze data, maps, and split
 
-UEyes (Jiang et al., CHI 2023, https://doi.org/10.5281/zenodo.8010312, CC BY 4.0) contains 1,980 screenshots, the fixation logs of 62 viewers, and saliency maps for the first 1 s, 3 s, and 7 s. This repository computes its maps from the logs. The published maps show the gaze at the end of each fixation, when the eye is often already on its way to the next target.
+UEyes (Jiang et al., CHI 2023, https://doi.org/10.5281/zenodo.8010312, CC BY 4.0) contains 1,980 screenshots, the fixation logs of 62 viewers, and saliency maps for the first 1 s, 3 s, and 7 s. This repository computes its maps from the logs. The published maps show the gaze at the end of each fixation, when the eye is often already on its way to the next target. The recorded positions also lie above the content that the viewers looked at, by 53 screen pixels on average. This repository corrects this offset.
 
 ## Published maps
 
 Each row of a log describes one fixation. The columns `FPOGX` and `FPOGY` hold the position of the fixation, as determined by the fixation filter of the eye tracker. The columns `BPOGX` and `BPOGY` hold one gaze sample, averaged over both eyes (Gazepoint Open Gaze API 2.0, Sections 5.4 and 5.7).
 
-The published fixation maps and heatmaps use `BPOGX` and `BPOGY`. The [code of the authors](https://github.com/YueJiang-nj/UEyes-CHI2023/blob/7bc064175310284c74e64e0c3c2ef264bfbe66e2/data_processing/generate_heatmaps.py) reads these columns, and maps computed from them match the published maps (see the table).
+The published fixation maps and heatmaps use `BPOGX` and `BPOGY`. The [code of the authors](https://github.com/YueJiang-nj/UEyes-CHI2023/blob/7bc064175310284c74e64e0c3c2ef264bfbe66e2/data_processing/generate_heatmaps.py) reads these columns, and maps computed from them match the published maps (see [Agreement between viewers](#agreement-between-viewers)).
 
 The sample was recorded at the end of the fixation. Its median distance to the fixation is 132 screen pixels, or about 3.6 degrees of visual angle. The blur of the heatmaps has a standard deviation of 40 pixels. In 64 % of the cases, the sample is closer to the next fixation than to its own.
 
-Maps with the fixation positions increase the agreement between viewers. We split the viewers of a screenshot into random halves and correlated the maps of both halves (10 splits each). The table shows means with 95 % bootstrap intervals over 285 of 300 random screenshots. The other 15 had fewer than six viewers. The second row of each duration changes only the position.
+## Offset of the recorded positions
 
-| Duration | Maps | Points on a published disc | CC with the published heatmap | Agreement between viewers (CC) | Difference to this repository |
+The recorded positions lie above the content that the viewers looked at. We measured this offset with the edges in the screenshots, because people look at content such as text, icons, and faces. For each viewer, we moved all fixations by the same shift and searched for the shift with the highest edge contrast at the fixations. The search covers 160 screen pixels in each direction in steps of 8 pixels. It uses the 1,642 training images. The table describes the shifts of the 62 viewers in screen pixels.
+
+| Direction | Mean | SD | Range | r between two halves of the images | r with the shift to the other viewers |
 | --- | --- | --- | --- | --- | --- |
-| 1 s | this repository | 1.2 % | 0.569 | 0.435 [0.412, 0.458] |  |
-| 1 s | this repository, gaze sample as position | 69.7 % | 0.841 | 0.395 [0.374, 0.417] | -0.040 [-0.053, -0.026] |
-| 1 s | published | 100.0 % | 0.999 | 0.321 [0.302, 0.341] | -0.114 [-0.130, -0.098] |
-| 3 s | this repository | 3.1 % | 0.780 | 0.614 [0.594, 0.633] |  |
-| 3 s | this repository, gaze sample as position | 88.7 % | 0.976 | 0.529 [0.509, 0.548] | -0.085 [-0.094, -0.075] |
-| 3 s | published | 100.0 % | 0.999 | 0.522 [0.502, 0.541] | -0.092 [-0.102, -0.082] |
-| 7 s | this repository | 5.5 % | 0.825 | 0.652 [0.634, 0.670] |  |
-| 7 s | this repository, gaze sample as position | 100.0 % | 0.996 | 0.571 [0.552, 0.589] | -0.082 [-0.088, -0.075] |
-| 7 s | published | 100.0 % | 0.999 | 0.573 [0.554, 0.592] | -0.079 [-0.085, -0.072] |
+| down | 53 | 25 | -8 to 120 | 0.86 | 0.91 |
+| to the right | 2 | 18 | -40 to 40 | 0.53 | 0.69 |
+
+On average, the fixations have to move down by 53 pixels, or about 1.4 degrees of visual angle. Three checks support this result:
+
+1. A second estimate uses no image content. It searches for the shift that moves the fixations of a viewer to the fixations of the other viewers on the same screenshots. This shift is relative to the other viewers. Across viewers, it correlates with the shift from the edges (last column of the table).
+2. On screenshots with the full height of the screen, 9 % of the recorded fixations lie above the screen and 0.2 % lie below it. After the correction, 4.4 % lie above and 0.3 % below.
+3. The correction increases the agreement between viewers on images that did not contribute to the estimate (see [Agreement between viewers](#agreement-between-viewers)).
+
+The differences between viewers point to the calibration of the eye tracker as the source. The dataset contains no calibration data to confirm this. The published maps contain the offset as well.
+
+We correct the offset with one constant shift per viewer, which is stored in `offsets/ueyes.csv`. [Vadillo et al. (2015)](https://doi.org/10.3758/s13428-014-0544-1) also correct eye tracking data afterwards: they fit a linear transformation that moves the fixations to the closest stimuli. A constant shift cannot add information about a single screenshot to the maps. After the correction, the edges show no remaining vertical offset in the lower 80 % of the screenshots. In the upper 20 %, the fixations are still 24 to 32 pixels too high. The blur of the maps has a standard deviation of 40 pixels.
+
+## Agreement between viewers
+
+The fixation positions and the correction of the offset both increase the agreement between viewers. We split the viewers of a screenshot into random halves and correlated the maps of both halves (10 splits each). The table shows means with 95 % bootstrap intervals over 250 of the 291 validation and test images. The other 41 images had fewer than six viewers. None of these images contributed to the estimate of the offsets. Each row changes one more thing than the row above. The last row also contains the fixations that started on the previous screenshot, and it assigns fixations to the durations by their end.
+
+| Duration | Maps | Points on a published disc | CC with the published heatmap | Agreement between viewers (CC) | Difference to the row above |
+| --- | --- | --- | --- | --- | --- |
+| 1 s | this repository | 1.5 % | 0.512 | 0.457 [0.433, 0.481] |  |
+| 1 s | without the correction of the offset | 1.3 % | 0.558 | 0.423 [0.398, 0.448] | -0.034 [-0.044, -0.025] |
+| 1 s | also with the gaze sample as position | 70.9 % | 0.847 | 0.379 [0.357, 0.401] | -0.044 [-0.061, -0.029] |
+| 1 s | published | 100.0 % | 0.999 | 0.309 [0.289, 0.330] | -0.070 [-0.083, -0.057] |
+| 3 s | this repository | 2.7 % | 0.679 | 0.639 [0.620, 0.657] |  |
+| 3 s | without the correction of the offset | 3.0 % | 0.755 | 0.610 [0.590, 0.630] | -0.028 [-0.038, -0.021] |
+| 3 s | also with the gaze sample as position | 88.3 % | 0.974 | 0.519 [0.498, 0.538] | -0.092 [-0.102, -0.082] |
+| 3 s | published | 100.0 % | 0.999 | 0.509 [0.489, 0.530] | -0.010 [-0.013, -0.005] |
+| 7 s | this repository | 4.5 % | 0.731 | 0.672 [0.654, 0.688] |  |
+| 7 s | without the correction of the offset | 5.2 % | 0.818 | 0.655 [0.637, 0.673] | -0.016 [-0.021, -0.011] |
+| 7 s | also with the gaze sample as position | 100.0 % | 0.996 | 0.569 [0.550, 0.588] | -0.086 [-0.093, -0.079] |
+| 7 s | published | 100.0 % | 0.999 | 0.572 [0.552, 0.590] | 0.002 [0.001, 0.004] |
 
 ## Fixations that started on the previous screenshot
 
@@ -31,12 +55,13 @@ The logs start each screenshot with the fixation that was active when it appeare
 ## Rules in this repository
 
 1. The position of a fixation is `FPOGX` and `FPOGY`.
-2. Fixations with an onset below 0.02 s are dropped.
-3. A map for 1 s, 3 s, or 7 s contains the fixations that start within this time. Each fixation counts with its viewing time within this window.
-4. Fixations outside the screenshot are dropped. The study showed each screenshot centered and scaled to fit 1920 x 1200 pixels.
-5. The blur has a standard deviation of 40 screen pixels, as in the published heatmaps. This is about one degree of visual angle.
+2. Each fixation is moved by the shift of its viewer in `offsets/ueyes.csv`.
+3. Fixations with an onset below 0.02 s are dropped.
+4. A map for 1 s, 3 s, or 7 s contains the fixations that start within this time. Each fixation counts with its viewing time within this window.
+5. Fixations outside the screenshot are dropped. The study showed each screenshot centered and scaled to fit 1920 x 1200 pixels.
+6. The blur has a standard deviation of 40 screen pixels, as in the published heatmaps. This is about one degree of visual angle.
 
-`Gaze(root, published=True)` in `src/uim_models/ueyes.py` reproduces the published maps. `scripts/evaluate.py --published` evaluates predictions against them. Scores against the two versions are not comparable.
+`Gaze(root, offsets)` in `src/uim_models/ueyes.py` applies these rules. Without `offsets`, it skips the second rule. `Gaze(root, published=True)` reproduces the published maps. `scripts/evaluate.py --maps` selects between these versions (`corrected`, `recorded`, and `published`). Scores against different versions are not comparable.
 
 ## Split
 
@@ -50,34 +75,35 @@ Both baselines ignore the content of the screenshot. The table shows means over 
 
 | Duration | Baseline | CC | KLD | NSS | SIM | AUC-Judd | sAUC |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 s | mean map of the category | 0.454 [0.426, 0.484] | 1.304 [1.221, 1.386] | 1.479 [1.395, 1.572] | 0.374 [0.355, 0.393] | 0.856 [0.846, 0.866] | 0.527 [0.506, 0.550] |
-| 1 s | centered Gaussian | 0.081 [0.053, 0.108] | 2.084 [2.014, 2.154] | 0.256 [0.166, 0.346] | 0.200 [0.190, 0.210] | 0.602 [0.577, 0.627] | 0.489 [0.461, 0.517] |
-| 3 s | mean map of the category | 0.442 [0.408, 0.476] | 1.098 [1.032, 1.168] | 1.127 [1.042, 1.217] | 0.422 [0.405, 0.441] | 0.794 [0.779, 0.809] | 0.527 [0.504, 0.550] |
-| 3 s | centered Gaussian | 0.100 [0.066, 0.136] | 1.610 [1.545, 1.676] | 0.275 [0.193, 0.359] | 0.288 [0.275, 0.301] | 0.588 [0.564, 0.613] | 0.495 [0.470, 0.522] |
-| 7 s | mean map of the category | 0.418 [0.387, 0.448] | 0.887 [0.831, 0.944] | 0.838 [0.778, 0.898] | 0.479 [0.463, 0.497] | 0.735 [0.721, 0.749] | 0.524 [0.505, 0.542] |
-| 7 s | centered Gaussian | 0.197 [0.162, 0.231] | 1.143 [1.087, 1.203] | 0.394 [0.328, 0.461] | 0.397 [0.382, 0.413] | 0.619 [0.599, 0.638] | 0.500 [0.478, 0.522] |
+| 1 s | mean map of the category | 0.438 [0.409, 0.467] | 1.318 [1.235, 1.401] | 1.399 [1.318, 1.487] | 0.371 [0.353, 0.391] | 0.847 [0.836, 0.857] | 0.532 [0.510, 0.554] |
+| 1 s | centered Gaussian | 0.121 [0.094, 0.148] | 2.008 [1.939, 2.074] | 0.391 [0.301, 0.478] | 0.212 [0.201, 0.223] | 0.638 [0.612, 0.662] | 0.493 [0.464, 0.521] |
+| 3 s | mean map of the category | 0.421 [0.386, 0.457] | 1.115 [1.044, 1.188] | 1.045 [0.960, 1.133] | 0.420 [0.402, 0.439] | 0.779 [0.762, 0.794] | 0.526 [0.503, 0.549] |
+| 3 s | centered Gaussian | 0.133 [0.100, 0.167] | 1.541 [1.479, 1.603] | 0.360 [0.284, 0.439] | 0.302 [0.290, 0.316] | 0.612 [0.590, 0.635] | 0.497 [0.473, 0.523] |
+| 7 s | mean map of the category | 0.396 [0.364, 0.428] | 0.896 [0.840, 0.954] | 0.778 [0.718, 0.840] | 0.478 [0.461, 0.496] | 0.719 [0.705, 0.734] | 0.524 [0.506, 0.543] |
+| 7 s | centered Gaussian | 0.220 [0.186, 0.253] | 1.096 [1.042, 1.154] | 0.436 [0.374, 0.502] | 0.410 [0.395, 0.425] | 0.630 [0.612, 0.649] | 0.501 [0.481, 0.522] |
 
 ## Largest possible CC
 
-The test images come from blocks 53, 54, and 55, which nine, four, and eight viewers saw. Their maps therefore contain noise, and even a model that predicts the map of infinitely many viewers cannot reach a CC of 1. `scripts/evaluate.py` estimates the CC of such a model as the noise ceiling. It correlates the maps of two random halves of the viewers, averages this agreement over images, and applies the Spearman-Brown formula. On the test images, the noise ceiling is 0.734 [0.704, 0.762] at 1 s, 0.837 [0.819, 0.853] at 3 s, and 0.862 [0.849, 0.875] at 7 s.
+The test images come from blocks 53, 54, and 55, which nine, four, and eight viewers saw. Their maps therefore contain noise, and even a model that predicts the map of infinitely many viewers cannot reach a CC of 1. `scripts/evaluate.py` estimates the CC of such a model as the noise ceiling. It correlates the maps of two random halves of the viewers, averages this agreement over images, and applies the Spearman-Brown formula. On the test images, the noise ceiling is 0.750 [0.724, 0.774] at 1 s, 0.843 [0.825, 0.858] at 3 s, and 0.864 [0.851, 0.877] at 7 s.
 
 We checked the estimate on 36 screenshots with at least 22 viewers. We drew four, eight, or nine viewers and compared their predicted ceiling with the measured CC against the remaining viewers. The measured CC is corrected for the noise of the remaining viewers.
 
 | Duration | Viewers | Predicted | Measured |
 | --- | --- | --- | --- |
-| 1 s | 4 | 0.637 | 0.627 |
-| 1 s | 8 | 0.744 | 0.743 |
-| 1 s | 9 | 0.761 | 0.763 |
-| 3 s | 4 | 0.760 | 0.751 |
-| 3 s | 8 | 0.847 | 0.844 |
-| 3 s | 9 | 0.862 | 0.853 |
-| 7 s | 4 | 0.782 | 0.765 |
-| 7 s | 8 | 0.858 | 0.849 |
-| 7 s | 9 | 0.871 | 0.860 |
+| 1 s | 4 | 0.650 | 0.637 |
+| 1 s | 8 | 0.754 | 0.751 |
+| 1 s | 9 | 0.771 | 0.770 |
+| 3 s | 4 | 0.774 | 0.761 |
+| 3 s | 8 | 0.858 | 0.851 |
+| 3 s | 9 | 0.871 | 0.861 |
+| 7 s | 4 | 0.791 | 0.774 |
+| 7 s | 8 | 0.867 | 0.856 |
+| 7 s | 9 | 0.879 | 0.869 |
 
 ## Reproduce the numbers
 
 ```
+uv run --no-sync python scripts/estimate_offsets.py
 uv run --no-sync python scripts/compare_ueyes_maps.py
 uv run --no-sync python scripts/evaluate.py
 uv run --no-sync python scripts/check_noise_ceiling.py

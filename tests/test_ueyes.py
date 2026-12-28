@@ -77,6 +77,22 @@ def test_points(ueyes_root):
     assert published.points("s0", 7)["weight"].tolist() == pytest.approx([0.3, 0.4, 0.5])
 
 
+def test_offsets_move_the_fixations_of_each_viewer(ueyes_root, tmp_path):
+    one_viewer(ueyes_root, (0.5, 0.4, 0.5, 0.5, 0.1, 0.1, 1), (1.5, 0.4, 0.5, 0.05, 0.1, 0.1, 1))
+    write_log(ueyes_root, "KH002", [("s0.png", 0.5, 0.4, 0.5, 0.5, 0.1, 0.1, 1)])
+    offsets = tmp_path / "offsets.csv"
+    offsets.write_text("viewer,dx,dy\nKH001,192,96\nKH002,0,-96\n", encoding="utf-8")
+    # The screenshot of 80 x 40 pixels covers 1920 x 960 screen pixels.
+    points = Gaze(ueyes_root, offsets).points("s0", 7)
+    assert points["x"].tolist() == pytest.approx([0.6, 0.6, 0.5])
+    assert points["y"].tolist() == pytest.approx([0.6, 0.0375, 0.4])
+    offsets.write_text("viewer,dx,dy\nKH001,192,96\n", encoding="utf-8")
+    with pytest.raises(KeyError, match="KH002"):
+        Gaze(ueyes_root, offsets)
+    with pytest.raises(ValueError, match="published"):
+        Gaze(ueyes_root, offsets, published=True)
+
+
 def test_no_fixation(ueyes_root):
     one_viewer(ueyes_root, (0.0, 7.0, 0.5, 0.5, 0.5, 0.5, 1), (2.0, 1.0, 0.5, 0.5, 0.5, 0.5, 1))
     with pytest.raises(ValueError, match="no fixation"):

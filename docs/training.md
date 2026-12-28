@@ -1,6 +1,12 @@
 # Training on UEyes: protocol and results
 
-This document describes how this repository trains and tests its saliency models for User Interface Metrics (UIM). The protocol was committed before the first search run. The two sections with results were added later.
+This document describes how this repository trains and tests its saliency models for User Interface Metrics (UIM). The protocol was committed before the first search run. The sections with results were added later.
+
+## Two rounds
+
+The first round trained and tested the models on the recorded gaze positions of UEyes. We then compared the original models m9 and m30 with the gaze maps of the test images. The maps of both models fitted better after we moved them up by 3 % of the longer side of the screenshot. We therefore checked the gaze positions on the training images. The recorded positions lie above the content that the viewers looked at, by 53 screen pixels on average. `docs/ueyes.md` describes this offset and its correction.
+
+The second round uses the corrected positions. It repeats the search, the training, and the test with the protocol below. The test images are therefore scored twice, and the decision to correct the positions was made after the first test. The estimate of the offsets uses the training images and no model prediction. This section and the list of comparisons in [Test](#test) were committed before the first run of the second round.
 
 ## Models
 
@@ -16,7 +22,7 @@ This document describes how this repository trains and tests its saliency models
 
 A run trains for 10 epochs on the 1,642 training images of `splits/ueyes.csv`. The learning rate follows a cosine from its start value to zero. After each epoch, the model predicts the 183 validation images. Its score is the correlation coefficient (CC) between predicted map and gaze map, averaged over images and durations. The run keeps the weights of the epoch with the highest CC. Each configuration is trained with three seeds.
 
-One pilot run per model determined the number of epochs. Both runs used seed 0, a learning rate of 0.0003, and a weight of 1 for the normalized scanpath saliency (NSS) in the loss of MD-SEM. The table shows that both models overfit after a few epochs: the training CC keeps rising while the validation CC falls. The pilot runs are not part of the results.
+One pilot run per model determined the number of epochs. Both runs used seed 0, a learning rate of 0.0003, and a weight of 1 for the normalized scanpath saliency (NSS) in the loss of MD-SEM. The table shows that both models overfit after a few epochs: the training CC keeps rising while the validation CC falls. The pilot runs used the recorded gaze positions. They are not part of the results. Both rounds use 10 epochs.
 
 | Model | Epochs of the pilot | Best epoch | CC in the best epoch (training, validation) | CC in the last epoch (training, validation) |
 | --- | --- | --- | --- | --- |
@@ -34,24 +40,6 @@ One pilot run per model determined the number of epochs. Both runs used seed 0, 
 
 The combination with the highest mean validation CC is chosen. If the best learning rate is the smallest or largest value, the range is extended by one step in this direction until the best value lies inside it. CC is the criterion because the loss itself changes with the NSS weight.
 
-### Result
-
-This result was committed before the first test image was scored.
-
-| Model | Learning rate | NSS weight | Mean validation CC | CC with seeds 1, 2, and 3 | Chosen |
-| --- | --- | --- | --- | --- | --- |
-| UMSI | 0.0001 |  | 0.7557 | 0.7547, 0.7533, 0.7591 |  |
-| UMSI | 0.0003 |  | 0.7625 | 0.7607, 0.7624, 0.7644 | yes |
-| UMSI | 0.001 |  | 0.7622 | 0.7628, 0.7635, 0.7603 |  |
-| MD-SEM | 0.0001 | 1 | 0.7126 | 0.7153, 0.7116, 0.7110 |  |
-| MD-SEM | 0.0001 | 10 | 0.7036 | 0.7016, 0.7043, 0.7047 |  |
-| MD-SEM | 0.0003 | 1 | 0.7197 | 0.7188, 0.7195, 0.7207 | yes |
-| MD-SEM | 0.0003 | 10 | 0.7099 | 0.7063, 0.7103, 0.7131 |  |
-| MD-SEM | 0.001 | 1 | 0.7143 | 0.7141, 0.7128, 0.7158 |  |
-| MD-SEM | 0.001 | 10 | 0.7111 | 0.7093, 0.7125, 0.7114 |  |
-
-Both models reached the highest mean CC with a learning rate of 0.0003. This value lies inside the range, so the range was not extended. MD-SEM scored lower with an NSS weight of 10 than with a weight of 1 at every learning rate. The learning rates 0.0003 and 0.001 of UMSI differ by 0.0003 in CC, which is less than the variation between seeds. The runs with the chosen settings are the final models and are not trained again.
-
 ## Test
 
 The 108 test images are scored after all settings are chosen. The scores of an image are averaged over the seeds. Differences between two models are paired by image and get 95 % BCa bootstrap intervals over images. CC is the primary measure. We also report the Kullback-Leibler divergence (KLD), NSS, similarity (SIM), and two variants of the area under the curve (AUC): AUC-Judd and shuffled AUC.
@@ -60,21 +48,29 @@ A model becomes a candidate for UIM if its CC exceeds the mean map of the catego
 
 UIM contains the original models. m9 predicts one map, which is scored at all three durations. m30 predicts maps for 0.5 s, 3 s, and 5 s, and only its 3 s map has a counterpart in UEyes.
 
-## Results on the test images
+The second round compares these models:
 
-The test images were scored once, after the chosen settings were committed. The table shows the mean CC over the 108 images with 95 % intervals. The files in `model_cards/` contain all measures and the CC of each category.
+1. UMSI and MD-SEM with the mean map of the category, at every duration that they predict. This is the criterion above.
+2. UMSI and MD-SEM with m9, at every duration that they predict.
+3. MD-SEM with the 3 s map of m30 at 3 s. The other maps and durations of m30 are exploratory.
+4. UMSI with DINOv2 and UMSI with ResNet-50 at 7 s.
+5. UMSI with MD-SEM at 7 s. In the first round, this comparison was added after the test.
 
-| Duration | Mean map of the category | MD-SEM | UMSI | Noise ceiling |
-| --- | --- | --- | --- | --- |
-| 1 s | 0.454 [0.426, 0.484] | 0.633 [0.600, 0.664] |  | 0.734 [0.704, 0.762] |
-| 3 s | 0.442 [0.408, 0.476] | 0.736 [0.707, 0.761] |  | 0.837 [0.819, 0.853] |
-| 7 s | 0.418 [0.387, 0.448] | 0.743 [0.719, 0.764] | 0.742 [0.718, 0.763] | 0.862 [0.849, 0.875] |
+## First round: recorded positions
 
-Both models meet the criterion for a candidate. The CC of MD-SEM exceeds the mean map of the category by 0.179 [0.150, 0.210] at 1 s, 0.294 [0.261, 0.329] at 3 s, and 0.325 [0.292, 0.358] at 7 s. The CC of UMSI exceeds it by 0.324 [0.293, 0.356] at 7 s. The lower limits are above zero in each of the four categories as well. The models reach 86 % to 88 % of the noise ceiling, which is the expected CC of a perfect model.
+The search chose a learning rate of 0.0003 for both models and an NSS weight of 1 for MD-SEM. The table shows the mean CC on the test images with 95 % intervals. m9 and m30 were scored after the other models. [The version of this document from the first round](https://github.com/M-Colley/uim-models/blob/81429dd842d9a7b87e5412a2ee285c3a1f5848c7/docs/training.md) contains the scores of the search and the differences between the models.
 
-We also compared UMSI with MD-SEM at 7 s. This comparison was added after the test and is exploratory. The difference in CC (UMSI minus MD-SEM) is -0.001 [-0.010, 0.008] on the test images and 0.004 [-0.002, 0.011] on the validation images. We found no statistically significant difference. MD-SEM also predicts maps for 1 s and 3 s, so one model could replace both m9 and m30.
+| Duration | Mean map of the category | m9 | m30, 3 s map | MD-SEM | UMSI | Noise ceiling |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 s | 0.454 [0.426, 0.484] | 0.263 [0.240, 0.286] | 0.288 [0.258, 0.321] | 0.633 [0.600, 0.664] |  | 0.734 [0.704, 0.762] |
+| 3 s | 0.442 [0.408, 0.476] | 0.376 [0.348, 0.404] | 0.417 [0.390, 0.446] | 0.736 [0.707, 0.761] |  | 0.837 [0.819, 0.853] |
+| 7 s | 0.418 [0.387, 0.448] | 0.404 [0.376, 0.431] | 0.420 [0.394, 0.447] | 0.743 [0.719, 0.764] | 0.742 [0.718, 0.763] | 0.862 [0.849, 0.875] |
 
-The comparison with m9, m30, and the ResNet-50 encoder is open, because the download of their weights is not approved yet.
+The models of the first round learned the offset of the recorded positions. Their maps therefore lie too high on the screenshot. The second round replaces them.
+
+## Second round: corrected positions
+
+The runs of the second round start after this version of the document.
 
 ## Limits of the comparison
 

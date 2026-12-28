@@ -35,8 +35,9 @@ def draw(maps: np.ndarray, size: int, draws: int = 6) -> np.ndarray:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=data_dir() / "ueyes/UEyes_dataset")
+    parser.add_argument("--offsets", type=Path, default=Path("offsets/ueyes.csv"))
     args = parser.parse_args(argv)
-    gaze = Gaze(args.data)
+    gaze = Gaze(args.data, args.offsets)
     names = [name for name in gaze.names if len(gaze.viewers(name)) >= VIEWERS]
     print(f"{len(names)} screenshots with at least {VIEWERS} viewers\n")
     print("| Duration | Viewers | Predicted | Measured |\n| --- | --- | --- | --- |")

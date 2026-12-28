@@ -46,7 +46,7 @@ DEFAULTS = {
     "nss_weight": 1.0,  # multi-duration model
     "search": {},  # settings to compare on the validation images, with their values
 }
-REQUIRED = {"model", "data", "split", "seeds"}
+REQUIRED = {"model", "data", "split", "offsets", "seeds"}
 
 
 def load_config(path: Path) -> dict:
@@ -60,14 +60,14 @@ def load_config(path: Path) -> dict:
 
 
 @cache
-def load_items(root: Path, split: Path, size: int) -> dict[str, Any]:
+def load_items(root: Path, split: Path, offsets: Path, size: int) -> dict[str, Any]:
     """
     Training and validation items in memory, about 2 MB each at the default size.
 
     Preparing an item takes longer than training on it. All runs of one process
     share the items.
     """
-    gaze = Gaze(root)
+    gaze = Gaze(root, offsets)
     items = {}
     with ThreadPoolExecutor(8) as pool:
         for subset in ("train", "val"):
@@ -144,7 +144,8 @@ def fit(config: dict, run_dir: Path, seed: int) -> float:
     if done.exists():
         return json.loads(done.read_text(encoding="utf-8"))["val_cc"]
     seed_everything(seed)
-    items = load_items(data_dir() / config["data"], Path(config["split"]), config["size"])
+    paths = data_dir() / config["data"], Path(config["split"]), Path(config["offsets"])
+    items = load_items(*paths, config["size"])
     order = torch.Generator().manual_seed(seed)
     logger = CSVLogger(run_dir, name="logs")
     write_environment(Path(logger.log_dir) / "environment.json")

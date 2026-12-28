@@ -1,8 +1,8 @@
 """
 Compare the published UEyes maps with the positions in the eye tracker logs.
 
-Prints the tables of `docs/ueyes.md`. The maps are compared on random screenshots, the
-fixations on all logs.
+Prints the tables of `docs/ueyes.md`. The maps are compared on the validation and test
+images, which do not contribute to the offsets, the fixations on all logs.
 """
 
 import argparse
@@ -25,6 +25,7 @@ from uim_models.ueyes import (
     cells,
     image_path,
     read_logs,
+    read_split,
     viewer_maps,
 )
 
@@ -78,42 +79,43 @@ def maps(gaze: Gaze, name: str, duration: int) -> dict[str, float]:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=data_dir() / "ueyes/UEyes_dataset")
-    parser.add_argument("--images", type=int, default=300)
+    parser.add_argument("--split", type=Path, default=Path("splits/ueyes.csv"))
+    parser.add_argument("--offsets", type=Path, default=Path("offsets/ueyes.csv"))
     args = parser.parse_args(argv)
     logs = read_logs(args.data)
     print("| Quantity | Value |\n| --- | --- |")
     for key, value in distances(logs).items():
         print(f"| {key} | {value:.2f} |" if value < 1 else f"| {key} | {value:,.0f} |")
-    names = pd.Series(sorted({Path(name).stem for name in logs["name"]}))
-    names = list(names.sample(min(args.images, len(names)), random_state=0))
+    names = [n for subset in ("val", "test") for n in read_split(args.split, subset)["id"]]
     samples = logs[logs["sample_valid"] == 1]
     samples = samples.assign(x=samples["sample_x"], y=samples["sample_y"])
     variants = {
-        "this repository": Gaze(args.data, logs=logs),
-        "this repository with the sample position": Gaze(args.data, logs=samples),
+        "this repository": Gaze(args.data, args.offsets, logs=logs),
+        "without the correction of the offset": Gaze(args.data, logs=logs),
+        "and with the gaze sample as position": Gaze(args.data, logs=samples),
         "published": Gaze(args.data, published=True, logs=logs),
     }
     header = ["Duration", "Maps", "On a disc", "CC with the published heatmap"]
-    header += ["Agreement of viewers", "Difference to this repository", "n"]
+    header += ["Agreement of viewers", "Difference to the row above", "n"]
     print("\n| " + " | ".join(header) + " |\n| " + " | ".join(["---"] * len(header)) + " |")
     with ThreadPoolExecutor() as pool:
         for duration in DURATIONS:
-            reference = None
+            above = None
             for label, gaze in variants.items():
                 rows = pool.map(lambda name, g=gaze, d=duration: maps(g, name, d), names)
                 table = pd.DataFrame(rows)
                 values = table["agreement"].to_numpy()
-                reference = values if reference is None else reference
                 columns = [
                     f"{duration} s",
                     label,
                     f"{table['disc'].mean():.1%}",
                     f"{table['published'].mean():.3f}",
                     interval(values),
-                    interval(values - reference) if label != "this repository" else "",
+                    "" if above is None else interval(values - above),
                     str(np.isfinite(values).sum()),
                 ]
                 print("| " + " | ".join(columns) + " |")
+                above = values
 
 
 def interval(values: np.ndarray) -> str:

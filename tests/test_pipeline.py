@@ -34,7 +34,8 @@ def test_search_shares_runs_with_the_chosen_settings(monkeypatch, tmp_path):
 
     monkeypatch.setattr("uim_models.training.fit", fit)
     config = tmp_path / "small.toml"
-    lines = ['model = "importance"', 'data = ""', 'split = ""', "seeds = [1, 2]", "lr = 1e-3"]
+    lines = ['model = "importance"', "seeds = [1, 2]", "lr = 1e-3"]
+    lines += [f'{key} = ""' for key in ("data", "split", "offsets")]
     config.write_text("\n".join([*lines, "[search]", "lr = [1e-4, 1e-3]"]), encoding="utf-8")
     script("train")(["--config", str(config)])
     chosen = runs.copy()
@@ -46,11 +47,13 @@ def test_search_shares_runs_with_the_chosen_settings(monkeypatch, tmp_path):
 
 
 def test_train_resume_predict_evaluate(ueyes_root, tmp_path, monkeypatch):
-    split = tmp_path / "split.csv"
+    split, offsets = tmp_path / "split.csv", tmp_path / "offsets.csv"
     make_split(ueyes_root, split)
+    script("estimate_offsets")([f"--data={ueyes_root}", f"--split={split}", f"--out={offsets}"])
     config = load_config(ROOT / "configs" / "mdsem_dinov2.toml") | {
         "data": str(ueyes_root),
         "split": str(split),
+        "offsets": str(offsets),
         "pretrained": False,
         "size": 56,
         "batch_size": 16,
@@ -79,7 +82,7 @@ def test_train_resume_predict_evaluate(ueyes_root, tmp_path, monkeypatch):
 
     torch.manual_seed(1)  # checkpoints omit the frozen encoder, which is random in this test
     module = load_run(run)
-    batch = default_collate(load_items(ueyes_root, split, 56)["val"])
+    batch = default_collate(load_items(ueyes_root, split, offsets, 56)["val"])
     with torch.no_grad():
         scores = cc(module(batch)[0], batch["heatmaps"], batch["mask"])
     assert scores.mean().item() == pytest.approx(val_cc, abs=1e-4)
@@ -98,7 +101,8 @@ def test_train_resume_predict_evaluate(ueyes_root, tmp_path, monkeypatch):
             f"ours={predictions}",
             f"copy={predictions}",
             f"--data={ueyes_root}",
-            f"--split={config['split']}",
+            f"--split={split}",
+            f"--offsets={offsets}",
             "--reference=ours",
             f"--out={out}",
             "--resamples=500",
@@ -122,7 +126,7 @@ def test_baselines_on_the_published_maps(ueyes_root, tmp_path):
     split, out = tmp_path / "split.csv", tmp_path / "results"
     make_split(ueyes_root, split)
     arguments = [f"--data={ueyes_root}", f"--split={split}", f"--out={out}"]
-    script("evaluate")([*arguments, "--published", "--resamples=500", "--subset=val"])
+    script("evaluate")([*arguments, "--maps=published", "--resamples=500", "--subset=val"])
     table = pd.read_csv(out / "results.csv")
     assert set(table["model"]) == {"center_bias", "category_mean", "noise_ceiling"}
     assert set(table["duration"]) == {1, 3, 7}

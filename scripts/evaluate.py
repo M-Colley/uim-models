@@ -45,7 +45,9 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--subset", choices=["val", "test"], default="test")
     parser.add_argument("--reference", default=MEAN, help="name for the paired differences")
     parser.add_argument("--out", type=Path, default=Path("results"))
-    parser.add_argument("--published", action="store_true", help="use the published maps")
+    parser.add_argument("--offsets", type=Path, default=Path("offsets/ueyes.csv"))
+    kinds = ["corrected", "recorded", "published"]
+    parser.add_argument("--maps", choices=kinds, default=kinds[0], help="see docs/ueyes.md")
     parser.add_argument("--resamples", type=int, default=10_000, help="bootstrap resamples")
     args = parser.parse_args(argv)
     folders: dict[str, list[Path]] = {}
@@ -54,7 +56,8 @@ def main(argv: list[str] | None = None) -> None:
     if args.reference not in (*folders, CENTER, MEAN):
         parser.error(f"unknown reference {args.reference!r}")
     images, train = read_split(args.split, args.subset), read_split(args.split, "train")
-    gaze = Gaze(args.data, args.published)
+    offsets = args.offsets if args.maps == "corrected" else None
+    gaze = Gaze(args.data, offsets, published=args.maps == "published")
     shapes = [gaze.grid(name) for name in images["id"]]
     seeds: dict[tuple[str, int], list[dict[str, np.ndarray]]] = {}
     halves: dict[int, np.ndarray] = {}
