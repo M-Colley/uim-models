@@ -2,6 +2,8 @@
 
 UEyes (Jiang et al., CHI 2023, https://doi.org/10.5281/zenodo.8010312, CC BY 4.0) contains 1,980 screenshots, the fixation logs of 62 viewers, and saliency maps for the first 1 s, 3 s, and 7 s. This repository computes its maps from the logs. The published maps show the gaze at the end of each fixation, when the eye is often already on its way to the next target. The recorded positions also lie above the content that the viewers looked at, by 53 screen pixels on average. This repository corrects this offset.
 
+We reported both problems and the copies in the official split (see [Split](#split)) to the authors in [issue 2](https://github.com/YueJiang-nj/UEyes-CHI2023/issues/2) of their repository. The report contains a short script that shows both problems without the code of this repository.
+
 ## Published maps
 
 Each row of a log describes one fixation. The columns `FPOGX` and `FPOGY` hold the position of the fixation, as determined by the fixation filter of the eye tracker. The columns `BPOGX` and `BPOGY` hold one gaze sample, averaged over both eyes (Gazepoint Open Gaze API 2.0, Sections 5.4 and 5.7).
@@ -26,7 +28,7 @@ On average, the fixations have to move down by 53 pixels, or about 1.4 degrees o
 3. The correction increases the agreement between viewers on images that did not contribute to the estimate (see [Agreement between viewers](#agreement-between-viewers)).
 4. The original models m9 and m30 were trained on other data. On the validation images, both fit the recorded positions best after their maps move up by 48 pixels (95 % interval 48 to 56). After the correction, the best shift is 8 pixels up. Its interval ranges from 8 pixels up to 8 pixels down for m9 at 7 s, and from 16 to 0 pixels up for the 3 s map of m30 at 3 s.
 
-The differences between viewers point to the calibration of the eye tracker as the source. The dataset contains no calibration data to confirm this. The published maps contain the offset as well.
+The differences between viewers point to the calibration of the eye tracker as the source. After the calibration, each viewer looked at the corners of three grid images ([Jiang et al., 2024](https://arxiv.org/abs/2402.05202), Section 3). The logs of these grids could confirm the source, but the dataset does not contain them. The published maps contain the offset as well.
 
 We correct the offset with one constant shift per viewer, which is stored in `offsets/ueyes.csv`. [Vadillo et al. (2015)](https://doi.org/10.3758/s13428-014-0544-1) also correct eye tracking data afterwards: they fit a linear transformation that moves the fixations to the closest stimuli. A constant shift cannot add information about a single screenshot to the maps. After the correction, the edges show no remaining vertical offset in the lower 80 % of the screenshots. In the upper 20 %, the fixations are still 24 to 32 pixels too high. The blur of the maps has a standard deviation of 40 pixels.
 
@@ -68,9 +70,9 @@ The logs start each screenshot with the fixation that was active when it appeare
 
 ## Split
 
-The official split has 1,872 training and 108 test images. `splits/ueyes.csv` keeps all test images. UEyes contains posters in up to eight background colors, and the official split separates such copies: 46 training posters and 1 desktop screenshot are near-copies of test images. `splits/ueyes.csv` marks them as `dropped`. About 10 % of the other training images form the validation set, with all copies of an image on the same side.
+The official split has 1,872 training and 108 test images. `splits/ueyes.csv` keeps all test images. UEyes contains posters in up to eight color variants, and the official split separates them: 45 training posters show the design of a test poster in other colors. One more poster and one desktop screenshot share only their layout with a test image. `splits/ueyes.csv` marks these 47 images as `dropped`. About 10 % of the other training images form the validation set, with all copies of an image on the same side.
 
-Near-copies are screenshots whose edge maps correlate at 0.75 or higher. Edge maps ignore the background color. We checked random pairs around this threshold by eye. UEyes does not record the source of a screenshot. Different pages of one website, or different screens of one app or game, can therefore still be on both sides.
+Near-copies are screenshots whose edge maps correlate at 0.75 or higher. Edge maps ignore the background color. We checked random pairs around this threshold and all dropped images by eye. UEyes does not record the source of a screenshot. Different pages of one website, or different screens of one app or game, can therefore still be on both sides.
 
 ## Baselines
 
