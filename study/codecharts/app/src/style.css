@@ -1,0 +1,8 @@
+body { background: #fff; }
+.page { max-width: 44rem; margin: 0 auto; text-align: left; }
+.frame { display: flex; align-items: center; justify-content: center; margin: 0 auto; }
+.frame [hidden] { display: none; }
+.cross { font-size: 40px; }
+.box, .box img { display: block; }
+.box img { width: 100%; height: 100%; }
+.entry input { font: 2rem monospace; width: 6ch; text-transform: uppercase; text-align: center; }
